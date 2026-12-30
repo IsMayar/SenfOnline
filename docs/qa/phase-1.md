@@ -44,8 +44,17 @@
 - [x] Pairing digest, expiry, rotation, cancellation, single-use and credential-change invalidation.
 - [x] M1.4c.1 CI passed (run 52734053048).
 - [x] M1.4c.2 versioned synthetic acknowledgment, independent MFA-protected staging review/rejection, participant visibility and withdrawal.
-- [x] Tests authored for review/denial, scope, CSRF, stale state, and withdrawal with no eligibility grant; CI pending.
+- [x] M1.4c.2 CI passed (run 52735338062).
 - [ ] Reviewed guardian identity/relationship and actual lawful consent evidence, age screening before child data collection, age correction and eligibility review, privacy requests and abuse prevention.
 - [ ] Web and mobile auth screen integration, localization and physical-device QA.
 
 Registration, session authentication and password-recovery features are disabled by default. Payments remain deferred.
+
+## M1.5a — Web authentication UI
+- [x] Responsive sign-in, registration, email verification, recovery and account screens.
+- [x] Same-origin browser-only proxy with exact Origin, CSRF/cookie transport and route allowlist.
+- [x] Draft four-locale copy and RTL, light/dark/system themes, approved logo, photo and licensed fonts.
+- [x] Local TypeScript, lint, build and proxy policy tests.
+- [ ] Production build CI, real browser visual and protected staging integration/SMTP tests.
+- [ ] Planned Redux Toolkit/RTK Query, RHF/Zod dependencies when installation is available.
+- [ ] Mobile authentication integration and approved public site/dashboards/classroom screens.
