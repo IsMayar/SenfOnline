@@ -58,3 +58,12 @@ Registration, session authentication and password-recovery features are disabled
 - [ ] Production build CI, real browser visual and protected staging integration/SMTP tests.
 - [ ] Planned Redux Toolkit/RTK Query, RHF/Zod dependencies when installation is available.
 - [ ] Mobile authentication integration and approved public site/dashboards/classroom screens.
+
+## M1.5b — Native authentication UI
+- [x] Web authentication CI passed (run 52742831701).
+- [x] Guest-first native navigation, registration, verification, recovery, profile and security screens.
+- [x] HTTPS opt-in, memory-only native sessions, serialized rotation, no automatic mutation replay.
+- [x] Shared draft four-language copy, light/dark/system themes and approved icon/symbol.
+- [ ] SecureStore and native brand fonts (package mirror installation blocked).
+- [ ] Physical-device and protected staging checks, translation/RTL/accessibility review.
+- [ ] Public release blocked; no payments or minor onboarding enabled.

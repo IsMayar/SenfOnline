@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { Preferences } from '../src/ui';
 export default function Layout() {
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return <Preferences><Stack screenOptions={{ headerShown: false }} /></Preferences>;
 }

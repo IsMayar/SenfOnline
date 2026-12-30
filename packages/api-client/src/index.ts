@@ -9,3 +9,5 @@ export async function checkHealth(baseUrl: string, signal?: AbortSignal): Promis
   }
   return { status: 'UP' };
 }
+
+export { NativeAuthClient, NativeAuthError, type Account, type Profile, type Session } from './native-auth.ts';
