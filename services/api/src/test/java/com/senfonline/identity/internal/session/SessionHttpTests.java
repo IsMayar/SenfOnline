@@ -73,6 +73,16 @@ class SessionHttpTests {
     }
 
     @Test
+    void staffFailsClosedWhenMfaIsDisabled() throws Exception {
+        String email = createUser(true);
+        UUID id = jdbc.queryForObject("SELECT id FROM users WHERE email_normalized = ?", UUID.class, email);
+        jdbc.update("INSERT INTO user_roles (user_id, role) VALUES (?, 'MODERATOR')", id);
+        assertThat(request("POST", "auth/login", loginBody(email, PASSWORD)).statusCode()).isEqualTo(401);
+        assertThat(jdbc.queryForList("SELECT event_type FROM security_audit_events WHERE user_id = ?", String.class, id))
+                .containsExactly("STAFF_LOGIN_DENIED");
+    }
+
+    @Test
     void rotationReuseAndAccessRevocation() throws Exception {
         String email = createUser(true);
         HttpResponse<String> login = request("POST", "auth/login", loginBody(email, PASSWORD));
@@ -170,6 +180,10 @@ class SessionHttpTests {
                 .statusCode()).isEqualTo(401);
         assertThat(request("POST", "auth/login", loginBody(email, PASSWORD)).statusCode()).isEqualTo(401);
         assertThat(request("POST", "auth/login", loginBody(email, replacement)).statusCode()).isEqualTo(200);
+        assertThat(jdbc.queryForList("""
+                SELECT a.event_type FROM security_audit_events a JOIN users u ON u.id = a.user_id
+                WHERE u.email_normalized = ?
+                """, String.class, email)).contains("SESSION_REVOKED", "PASSWORD_CHANGED");
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.senfonline.identity.internal.session;
 
 import com.senfonline.identity.internal.registration.RegistrationInput;
+import com.senfonline.identity.internal.audit.SecurityAudit;
 import com.senfonline.identity.internal.registration.RegistrationRateLimiter;
 import com.senfonline.identity.internal.registration.VerificationTokens;
 import java.time.Instant;
@@ -22,18 +23,22 @@ class SessionService {
     private final TransactionTemplate tx;
     private final RegistrationRateLimiter limiter;
     private final SessionTokenIssuer issuer;
+    private final StaffMfa staffMfa;
+    private final SecurityAudit audit;
     private final Argon2PasswordEncoder encoder = new Argon2PasswordEncoder(16, 32, 1, 19 * 1024, 2);
     private final String dummyHash = encoder.encode(VerificationTokens.generate());
 
     SessionService(JdbcTemplate jdbc, TransactionTemplate tx, RegistrationRateLimiter limiter,
-                   SessionTokenIssuer issuer) {
+                   SessionTokenIssuer issuer, StaffMfa staffMfa, SecurityAudit audit) {
         this.jdbc = jdbc;
         this.tx = tx;
         this.limiter = limiter;
         this.issuer = issuer;
+        this.staffMfa = staffMfa;
+        this.audit = audit;
     }
 
-    Optional<SessionTokens> login(String rawEmail, String password, String source) {
+    Optional<SessionTokens> login(String rawEmail, String password, String mfaCode, String source) {
         throttle("login-source", source, 30);
         String email;
         try { email = RegistrationInput.canonicalize(rawEmail); }
@@ -55,7 +60,18 @@ class SessionService {
                             "ACTIVE".equals(rs.getString(3)) && rs.getObject(4) != null), account.id());
             if (locked.isEmpty() || !locked.getFirst().active()
                     || !locked.getFirst().hash().equals(account.hash())) return null;
-            return issue(account.id(), UUID.randomUUID(), Instant.now().plusSeconds(30L * 86400));
+            UUID factor = null;
+            boolean staff = staffMfa.required(account.id());
+            if (staff) {
+                factor = staffMfa.consume(account.id(), mfaCode);
+                if (factor == null) {
+                    audit.record(SecurityAudit.Event.STAFF_LOGIN_DENIED, account.id());
+                    return null;
+                }
+                audit.record(SecurityAudit.Event.STAFF_LOGIN_SUCCEEDED, account.id());
+            }
+            // Staff families require fresh MFA at least every eight hours.
+            return issue(account.id(), UUID.randomUUID(), Instant.now().plusSeconds(staff ? 8L * 3600 : 30L * 86400), factor);
         }));
     }
 
@@ -71,11 +87,12 @@ class SessionService {
                 if (current.replaced()) revokeFamily(current.userId(), current.familyId());
                 return null;
             }
-            if (!current.active() || !current.expiresAt().isAfter(Instant.now())) {
+            if (!current.active() || !current.expiresAt().isAfter(Instant.now())
+                    || !staffMfa.permitsSession(current.userId(), current.mfaFactorId())) {
                 revokeFamily(current.userId(), current.familyId());
                 return null;
             }
-            SessionTokens replacement = issue(current.userId(), current.familyId(), current.expiresAt());
+            SessionTokens replacement = issue(current.userId(), current.familyId(), current.expiresAt(), current.mfaFactorId());
             int changed = jdbc.update("""
                     UPDATE auth_sessions SET revoked_at = CURRENT_TIMESTAMP, replaced_by = ?
                     WHERE id = ? AND revoked_at IS NULL
@@ -105,22 +122,22 @@ class SessionService {
                 """, (rs, row) -> "ACTIVE".equals(rs.getString(1)) && rs.getObject(2) != null, userId);
         if (active.isEmpty()) return null;
         List<Session> sessions = jdbc.query("""
-                SELECT id, user_id, family_id, expires_at, revoked_at, replaced_by FROM auth_sessions
+                SELECT id, user_id, family_id, expires_at, revoked_at, replaced_by, mfa_factor_id FROM auth_sessions
                 WHERE refresh_token_hash = ? AND user_id = ? FOR UPDATE
                 """, (rs, row) -> new Session(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
                 rs.getObject(3, UUID.class), rs.getObject(4, OffsetDateTime.class).toInstant(),
-                rs.getObject(5) != null, rs.getObject(6) != null, active.getFirst()), tokenHash, userId);
+                rs.getObject(5) != null, rs.getObject(6) != null, active.getFirst(), rs.getObject(7, UUID.class)), tokenHash, userId);
         return sessions.isEmpty() ? null : sessions.getFirst();
     }
 
-    private SessionTokens issue(UUID userId, UUID familyId, Instant familyExpiry) {
+    private SessionTokens issue(UUID userId, UUID familyId, Instant familyExpiry, UUID factor) {
         UUID sessionId = UUID.randomUUID();
         String refresh = VerificationTokens.generate();
         jdbc.update("""
-                INSERT INTO auth_sessions (id, user_id, family_id, refresh_token_hash, expires_at)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO auth_sessions (id, user_id, family_id, refresh_token_hash, expires_at, mfa_factor_id)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """, sessionId, userId, familyId, VerificationTokens.digest(refresh),
-                familyExpiry.atOffset(ZoneOffset.UTC));
+                familyExpiry.atOffset(ZoneOffset.UTC), factor);
         return new SessionTokens(sessionId, issuer.accessToken(userId, sessionId, familyExpiry),
                 refresh, familyExpiry);
     }
@@ -145,5 +162,5 @@ class SessionService {
     }
 
     private record Session(UUID id, UUID userId, UUID familyId, Instant expiresAt,
-                           boolean revoked, boolean replaced, boolean active) {}
+                           boolean revoked, boolean replaced, boolean active, UUID mfaFactorId) {}
 }

@@ -93,6 +93,8 @@ class PasswordRecoveryHttpTests {
         assertThat(post("password/reset", resetBody(token)).statusCode()).isEqualTo(204);
         assertThat(post("password/reset", resetBody(token)).statusCode()).isEqualTo(400);
         verify(mailer, timeout(10000)).sendPasswordChanged(eq(email));
+        assertThat(jdbc.queryForList("SELECT event_type FROM security_audit_events WHERE user_id = ?", String.class, id))
+                .containsExactly("PASSWORD_RESET");
         assertThat(me(access)).isEqualTo(401);
         assertThat(post("refresh", "{\"refreshToken\":\"" + refresh + "\"}").statusCode()).isEqualTo(401);
         assertThat(post("login", loginBody(email, OLD)).statusCode()).isEqualTo(401);

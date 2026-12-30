@@ -43,7 +43,7 @@ class SessionController {
 
     @PostMapping("/api/v1/auth/login")
     ResponseEntity<?> login(@Valid @RequestBody LoginInput input, HttpServletRequest request) {
-        return sessions.login(input.email(), input.password(), request.getRemoteAddr())
+        return sessions.login(input.email(), input.password(), input.mfaCode(), request.getRemoteAddr())
                 .<ResponseEntity<?>>map(this::mobileResponse).orElseGet(this::unauthorized);
     }
 
@@ -67,7 +67,7 @@ class SessionController {
 
     @PostMapping("/api/v1/auth/web/login")
     ResponseEntity<?> webLogin(@Valid @RequestBody LoginInput input, HttpServletRequest request) {
-        return sessions.login(input.email(), input.password(), request.getRemoteAddr())
+        return sessions.login(input.email(), input.password(), input.mfaCode(), request.getRemoteAddr())
                 .<ResponseEntity<?>>map(this::webResponse).orElseGet(this::unauthorized);
     }
 
@@ -156,7 +156,8 @@ class SessionController {
         return detail;
     }
 
-    record LoginInput(@NotBlank @Size(max = 320) String email, @NotBlank @Size(max = 128) String password) {
+    record LoginInput(@NotBlank @Size(max = 320) String email, @NotBlank @Size(max = 128) String password,
+                      @Size(max = 6) String mfaCode) {
         @Override public String toString() { return "LoginInput[redacted]"; }
     }
 
