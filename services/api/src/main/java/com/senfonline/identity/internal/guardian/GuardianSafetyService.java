@@ -150,6 +150,12 @@ class GuardianSafetyService {
                     UPDATE guardian_links SET status = 'REVOKED', revoked_at = CURRENT_TIMESTAMP, revoked_by = ?
                     WHERE id = ?
                     """, actor, linkId);
+            int withdrawn = jdbc.update("""
+                    UPDATE guardian_consent_records SET status = 'WITHDRAWN', withdrawn_at = CURRENT_TIMESTAMP,
+                        withdrawn_by = ?, version = version + 1
+                    WHERE link_id = ? AND status IN ('PENDING_REVIEW','REVIEWED_STAGING')
+                    """, actor, linkId);
+            if (withdrawn > 0) audit.record(SecurityAudit.Event.GUARDIAN_REVIEW_WITHDRAWN, actor);
             invalidateCodes(parties.student());
             if ("VERIFIED".equals(current.status())) {
                 // Conservative on any previously approved link withdrawal; preserve stronger restrictions.

@@ -42,8 +42,10 @@
 - [ ] Review privileged workflows, staff enrollment/bootstrapping, audit export/retention, and production activation.
 - [x] M1.4c.1 coarse self-declared age and fail-closed eligibility, pending guardian pairing, participant-only list/revoke.
 - [x] Pairing digest, expiry, rotation, cancellation, single-use and credential-change invalidation.
-- [x] Withdrawal safety restrictions and typed events; HTTP tests authored, CI pending.
-- [ ] Reviewed guardian identity/relationship and consent evidence, age screening before child data collection, privacy requests and abuse prevention.
+- [x] M1.4c.1 CI passed (run 52734053048).
+- [x] M1.4c.2 versioned synthetic acknowledgment, independent MFA-protected staging review/rejection, participant visibility and withdrawal.
+- [x] Tests authored for review/denial, scope, CSRF, stale state, and withdrawal with no eligibility grant; CI pending.
+- [ ] Reviewed guardian identity/relationship and actual lawful consent evidence, age screening before child data collection, age correction and eligibility review, privacy requests and abuse prevention.
 - [ ] Web and mobile auth screen integration, localization and physical-device QA.
 
 Registration, session authentication and password-recovery features are disabled by default. Payments remain deferred.
