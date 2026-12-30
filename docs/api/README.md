@@ -1,3 +1,6 @@
 # API conventions
 
-Prefix: /api/v1. Foundation exposes only GET /api/v1/health (liveness); /actuator/health reports application health. Authentication, OpenAPI generation, request validation, domain DTOs and authorization arrive in M1. No payment endpoints.
+Prefix: /api/v1. Public health endpoint: GET /api/v1/health; /actuator/health reports application health.
+Authentication is opt-in and deny-by-default. See [registration](registration.md), [sessions](sessions.md)
+and [account security](account-security.md). OpenAPI generation and remaining domain authorization are
+pending. No payment endpoints.

@@ -45,6 +45,7 @@ class SessionHttpTests {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/" + path));
         if ("POST".equals(verb)) builder.header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body));
+        else if ("DELETE".equals(verb)) builder.DELETE();
         else builder.GET();
         for (int i = 0; i < headers.length; i += 2) builder.header(headers[i], headers[i + 1]);
         return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
@@ -124,6 +125,52 @@ class SessionHttpTests {
     }
 
     @Test
+    void accountSessionOwnershipAndPasswordChange() throws Exception {
+        String email = createUser(true);
+        String other = createUser(true);
+        String first = field(request("POST", "auth/login", loginBody(email, PASSWORD)).body(), "accessToken");
+        HttpResponse<String> secondLogin = request("POST", "auth/login", loginBody(email, PASSWORD));
+        String second = field(secondLogin.body(), "accessToken");
+        String otherAccess = field(request("POST", "auth/login", loginBody(other, PASSWORD)).body(), "accessToken");
+        String otherId = field(request("GET", "me/sessions", "", "Authorization", "Bearer " + otherAccess).body(), "id");
+        HttpResponse<String> own = request("GET", "me/sessions", "", "Authorization", "Bearer " + first);
+        assertThat(own.statusCode()).isEqualTo(200);
+        assertThat(own.body()).doesNotContain(otherId, "refreshToken", "password");
+        assertThat(own.body()).contains("currentSession");
+        assertThat(request("GET", "me/sessions", "").statusCode()).isEqualTo(401);
+        assertThat(request("DELETE", "me/sessions/" + otherId, "", "Authorization", "Bearer " + first)
+                .statusCode()).isEqualTo(404);
+        assertThat(request("GET", "me", "", "Authorization", "Bearer " + otherAccess).statusCode()).isEqualTo(200);
+        // Identify the second session through the stored refresh digest, never a raw stored token.
+        UUID secondId = jdbc.queryForObject("SELECT id FROM auth_sessions WHERE refresh_token_hash = ?",
+                UUID.class, VerificationTokens.digest(field(secondLogin.body(), "refreshToken")));
+        assertThat(request("DELETE", "me/sessions/" + secondId, "", "Authorization", "Bearer " + first)
+                .statusCode()).isEqualTo(204);
+        assertThat(request("GET", "me", "", "Authorization", "Bearer " + second).statusCode()).isEqualTo(401);
+        assertThat(request("GET", "me", "", "Authorization", "Bearer " + first).statusCode()).isEqualTo(200);
+        HttpResponse<String> thirdLogin = request("POST", "auth/login", loginBody(email, PASSWORD));
+        String third = field(thirdLogin.body(), "accessToken");
+        String replacement = "synthetic-new-long-password";
+        String wrong = """
+                {"currentPassword":"incorrect","newPassword":"%s"}
+                """.formatted(replacement);
+        assertThat(request("POST", "me/password", wrong, "Authorization", "Bearer " + first)
+                .statusCode()).isEqualTo(400);
+        assertThat(request("GET", "me", "", "Authorization", "Bearer " + first).statusCode()).isEqualTo(200);
+        String change = """
+                {"currentPassword":"%s","newPassword":"%s"}
+                """.formatted(PASSWORD, replacement);
+        assertThat(request("POST", "me/password", change, "Authorization", "Bearer " + first)
+                .statusCode()).isEqualTo(204);
+        assertThat(request("GET", "me", "", "Authorization", "Bearer " + first).statusCode()).isEqualTo(401);
+        assertThat(request("GET", "me", "", "Authorization", "Bearer " + third).statusCode()).isEqualTo(401);
+        assertThat(request("POST", "auth/refresh", tokenBody(field(thirdLogin.body(), "refreshToken")))
+                .statusCode()).isEqualTo(401);
+        assertThat(request("POST", "auth/login", loginBody(email, PASSWORD)).statusCode()).isEqualTo(401);
+        assertThat(request("POST", "auth/login", loginBody(email, replacement)).statusCode()).isEqualTo(200);
+    }
+
+    @Test
     void webCookiesRequireCsrfAndOriginAndNeverExposeTokens() throws Exception {
         String email = createUser(true);
         String origin = "https://staging.example.invalid";
@@ -147,6 +194,16 @@ class SessionHttpTests {
         assertThat(request("GET", "auth/web/me", "", "Cookie", accessCookie).statusCode()).isEqualTo(200);
         assertThat(request("GET", "me", "", "Cookie", accessCookie).statusCode()).isEqualTo(401);
         String cookies = csrfCookie + "; " + accessCookie + "; " + refreshCookie;
+        HttpResponse<String> webSessions = request("GET", "auth/web/me/sessions", "", "Cookie", accessCookie);
+        assertThat(webSessions.statusCode()).isEqualTo(200);
+        String ownId = field(webSessions.body(), "id");
+        assertThat(request("DELETE", "auth/web/me/sessions/" + ownId, "", "Origin", origin, "Cookie", cookies)
+                .statusCode()).isEqualTo(403);
+        assertThat(request("DELETE", "auth/web/me/sessions/" + ownId, "", "Origin", "https://evil.invalid",
+                "Cookie", cookies, csrfHeader, csrfToken).statusCode()).isEqualTo(403);
+        assertThat(request("DELETE", "auth/web/me/sessions/" + ownId, "", "Origin", origin,
+                "Cookie", cookies, csrfHeader, "invalid").statusCode()).isEqualTo(403);
+        assertThat(request("GET", "auth/web/me", "", "Cookie", accessCookie).statusCode()).isEqualTo(200);
         assertThat(request("POST", "auth/web/logout", "{}", "Origin", origin, "Cookie", cookies).statusCode())
                 .isEqualTo(403);
         HttpResponse<String> logout = request("POST", "auth/web/logout", "{}", "Origin", origin,

@@ -18,12 +18,16 @@
 - [x] Web HttpOnly cookie/CSRF and native bearer transport backend implemented; UI integration pending.
 - [x] JWT claims validation, rotating refresh token family, reuse detection, session revocation.
 - [x] M1.3a HTTP integration tests authored.
-- [ ] CI and review; HTTPS cookie test on real browser and native SecureStore transport.
-- [ ] Password reset, generic errors, rate limits and audit.
+- [x] M1.3a CI passed after CSRF denial status correction (run 52728376040).
+- [ ] Code review; HTTPS cookie test on real browser and native SecureStore transport.
+- [x] Password reset, generic responses, rate limits and session revocation implemented.
+- [x] Authenticated password change and own-session list/revoke HTTP endpoints implemented.
+- [x] M1.3b HTTP tests authored; CI and review pending.
+- [ ] Security audit events, change notification and production email/abuse tests.
 
 ## M1.4 — Account, roles and guardian safety
-- [ ] Self profile/preferences, session list/revoke, role/ownership gates, admin MFA.
+- [ ] Self profile/preferences, role/ownership gates, admin MFA.
 - [ ] Reviewed guardian eligibility, privacy requests and abuse prevention.
 - [ ] Web and mobile auth screen integration, localization and physical-device QA.
 
-Registration and verification endpoints are disabled by default. Login, refresh and password reset are not implemented. Payments remain deferred.
+Registration, session authentication and password-recovery features are disabled by default. Payments remain deferred.
