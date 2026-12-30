@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "SenfOnline",
+    "slug": "senfonline",
+    "version": "0.1.0",
+    "scheme": "senfonline",
+    "orientation": "default",
+    "plugins": ["expo-router"],
+    "ios": {"bundleIdentifier": "com.senfonline.app", "supportsTablet": true},
+    "android": {"package": "com.senfonline.app"}
+  }
+}

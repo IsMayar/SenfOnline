@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: senfonline-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/senfonline}
+    username: ${DB_USERNAME:senfonline}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
