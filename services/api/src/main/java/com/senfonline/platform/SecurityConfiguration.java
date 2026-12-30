@@ -50,6 +50,7 @@ class SecurityConfiguration {
             @Value("${senfonline.sessions.web-origin:}") String webOrigin,
             @Value("${senfonline.staff-mfa.enabled:false}") boolean staffMfaEnabled,
             @Value("${senfonline.admin-accounts.enabled:false}") boolean adminAccountsEnabled,
+            @Value("${senfonline.guardian-safety.enabled:false}") boolean guardianSafetyEnabled,
             ObjectProvider<JwtDecoder> decoder) throws Exception {
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         // Avoid servlet error dispatch replacing a CSRF/origin 403 with a bearer-auth 401.
@@ -58,6 +59,9 @@ class SecurityConfiguration {
             response.setContentType("application/problem+json");
             response.getWriter().write("{\"status\":403,\"title\":\"Forbidden\"}");
         }));
+        if (guardianSafetyEnabled && !sessionsEnabled) {
+            throw new IllegalStateException("Guardian safety requires session authentication");
+        }
         if (adminAccountsEnabled && (!sessionsEnabled || !staffMfaEnabled)) {
             throw new IllegalStateException("Admin accounts require session authentication and staff MFA");
         }
@@ -73,7 +77,9 @@ class SecurityConfiguration {
             csrfRepository.setCookieCustomizer(cookie -> cookie.path("/").secure(true).httpOnly(true).sameSite("Strict"));
             XorCsrfTokenRequestAttributeHandler csrfHandler = new XorCsrfTokenRequestAttributeHandler();
             http.csrf(csrf -> csrf.csrfTokenRepository(csrfRepository).csrfTokenRequestHandler(csrfHandler).ignoringRequestMatchers(MOBILE_ROUTES)
-                    .ignoringRequestMatchers("/api/v1/me/password", "/api/v1/me/sessions/*", "/api/v1/me/profile"));
+                    .ignoringRequestMatchers("/api/v1/me/password", "/api/v1/me/sessions/*", "/api/v1/me/profile",
+                            "/api/v1/me/age-band", "/api/v1/me/guardian-pairing",
+                            "/api/v1/me/guardian-claims", "/api/v1/me/guardian-links/*"));
             http.addFilterBefore(new WebOriginFilter(webOrigin, csrfRepository, csrfHandler), CsrfFilter.class);
             DefaultBearerTokenResolver bearer = new DefaultBearerTokenResolver();
             http.oauth2ResourceServer(oauth -> oauth.bearerTokenResolver(request -> {
@@ -109,6 +115,15 @@ class SecurityConfiguration {
                 auth.requestMatchers(HttpMethod.DELETE, "/api/v1/me/sessions/*",
                         "/api/v1/auth/web/me/sessions/*").authenticated();
             }
+            if (guardianSafetyEnabled) {
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/me/safety", "/api/v1/auth/web/me/safety",
+                        "/api/v1/me/guardian-links", "/api/v1/auth/web/me/guardian-links").authenticated();
+                auth.requestMatchers(HttpMethod.PUT, "/api/v1/me/age-band", "/api/v1/auth/web/me/age-band").authenticated();
+                auth.requestMatchers(HttpMethod.POST, "/api/v1/me/guardian-pairing", "/api/v1/auth/web/me/guardian-pairing",
+                        "/api/v1/me/guardian-claims", "/api/v1/auth/web/me/guardian-claims").authenticated();
+                auth.requestMatchers(HttpMethod.DELETE, "/api/v1/me/guardian-pairing", "/api/v1/auth/web/me/guardian-pairing",
+                        "/api/v1/me/guardian-links/*", "/api/v1/auth/web/me/guardian-links/*").authenticated();
+            }
             if (adminAccountsEnabled) {
                 auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/web/admin/accounts/*").authenticated();
                 auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/web/admin/accounts/*/suspend",
@@ -122,7 +137,10 @@ class SecurityConfiguration {
     private static boolean isAccountPath(String path, String root) {
         return path.equals(root) || path.equals(root + "/password") || path.equals(root + "/sessions")
                 || path.equals(root + "/profile") || path.equals(root + "/permissions")
-                || path.startsWith(root + "/sessions/");
+                || path.startsWith(root + "/sessions/") || path.equals(root + "/safety")
+                || path.equals(root + "/age-band") || path.equals(root + "/guardian-pairing")
+                || path.equals(root + "/guardian-claims") || path.equals(root + "/guardian-links")
+                || path.startsWith(root + "/guardian-links/");
     }
 
     private static boolean isAdminPath(String path) {

@@ -37,10 +37,13 @@
 - [x] M1.4b.2 browser-only account controls: MFA step-up, database permission checks, target scope, version checks.
 - [x] Suspend/reinstate and grant/remove four non-admin staff roles (pre-confirmed factor required).
 - [x] Administrative session/token revocation and actor/subject security events.
-- [x] Admin controls HTTP tests authored; CI pending.
+- [x] M1.4b.2 CI passed (run 52732764660).
 - [ ] Full domain authorization, teacher approval, guardian and privileged enrollment workflows.
 - [ ] Review privileged workflows, staff enrollment/bootstrapping, audit export/retention, and production activation.
-- [ ] Reviewed guardian eligibility, privacy requests and abuse prevention.
+- [x] M1.4c.1 coarse self-declared age and fail-closed eligibility, pending guardian pairing, participant-only list/revoke.
+- [x] Pairing digest, expiry, rotation, cancellation, single-use and credential-change invalidation.
+- [x] Withdrawal safety restrictions and typed events; HTTP tests authored, CI pending.
+- [ ] Reviewed guardian identity/relationship and consent evidence, age screening before child data collection, privacy requests and abuse prevention.
 - [ ] Web and mobile auth screen integration, localization and physical-device QA.
 
 Registration, session authentication and password-recovery features are disabled by default. Payments remain deferred.
