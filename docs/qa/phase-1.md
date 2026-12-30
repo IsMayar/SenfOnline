@@ -10,12 +10,15 @@
 - [x] Registration validation/normalization, Argon2id password hashing, transactional default role assignment.
 - [x] Secure verification token generation, digesting, opt-in SMTP delivery, expiry/rate limits and single use.
 - [x] Registration, resend and verification HTTP endpoints and negative tests authored.
-- [ ] M1.2 PR CI and review; SMTP credentials and protected staging delivery test.
+- [x] M1.2 PR CI passed (run 52726267732).
+- [ ] Review; SMTP credentials and protected staging delivery test.
 - [ ] Durable encrypted email outbox, human-reviewed translations and trusted proxy/abuse protection before public use.
 
 ## M1.3 — Login, refresh, logout and reset
-- [ ] Web HttpOnly cookie/CSRF and native bearer transport.
-- [ ] JWT claims validation, rotating refresh token family, reuse detection, session revocation.
+- [x] Web HttpOnly cookie/CSRF and native bearer transport backend implemented; UI integration pending.
+- [x] JWT claims validation, rotating refresh token family, reuse detection, session revocation.
+- [x] M1.3a HTTP integration tests authored.
+- [ ] CI and review; HTTPS cookie test on real browser and native SecureStore transport.
 - [ ] Password reset, generic errors, rate limits and audit.
 
 ## M1.4 — Account, roles and guardian safety

@@ -8,7 +8,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-record RegistrationInput(
+public record RegistrationInput(
         @NotBlank @Size(max = 320) String email,
         @NotBlank @Size(min = 15, max = 128) String password,
         @NotBlank @Size(max = 120) String displayName,
@@ -23,7 +23,7 @@ record RegistrationInput(
         return canonicalize(email);
     }
 
-    static String canonicalize(String address) {
+    public static String canonicalize(String address) {
         if (address == null || address.length() > 320) throw new IllegalArgumentException("Invalid email");
         String trimmed = address.strip();
         int at = trimmed.lastIndexOf('@');

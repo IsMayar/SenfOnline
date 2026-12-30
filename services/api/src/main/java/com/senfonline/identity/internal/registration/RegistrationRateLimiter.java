@@ -3,14 +3,14 @@ package com.senfonline.identity.internal.registration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.scheduling.annotation.Scheduled;
 
 @Component
-@ConditionalOnProperty(name = "senfonline.registration.enabled", havingValue = "true")
-class RegistrationRateLimiter {
+@ConditionalOnExpression("${senfonline.registration.enabled:false} || ${senfonline.sessions.enabled:false}")
+public class RegistrationRateLimiter {
     private final JdbcTemplate jdbc;
 
     RegistrationRateLimiter(JdbcTemplate jdbc) {
@@ -26,7 +26,7 @@ class RegistrationRateLimiter {
                 """);
     }
 
-    boolean allow(String scope, String subject, int limit, int windowSeconds) {
+    public boolean allow(String scope, String subject, int limit, int windowSeconds) {
         long seconds = Instant.now().getEpochSecond();
         OffsetDateTime window = Instant.ofEpochSecond(seconds - Math.floorMod(seconds, windowSeconds))
                 .atOffset(ZoneOffset.UTC);
