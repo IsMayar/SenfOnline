@@ -48,6 +48,8 @@ class SecurityConfiguration {
             @Value("${senfonline.sessions.enabled:false}") boolean sessionsEnabled,
             @Value("${senfonline.recovery.enabled:false}") boolean recoveryEnabled,
             @Value("${senfonline.sessions.web-origin:}") String webOrigin,
+            @Value("${senfonline.staff-mfa.enabled:false}") boolean staffMfaEnabled,
+            @Value("${senfonline.admin-accounts.enabled:false}") boolean adminAccountsEnabled,
             ObjectProvider<JwtDecoder> decoder) throws Exception {
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         // Avoid servlet error dispatch replacing a CSRF/origin 403 with a bearer-auth 401.
@@ -56,6 +58,9 @@ class SecurityConfiguration {
             response.setContentType("application/problem+json");
             response.getWriter().write("{\"status\":403,\"title\":\"Forbidden\"}");
         }));
+        if (adminAccountsEnabled && (!sessionsEnabled || !staffMfaEnabled)) {
+            throw new IllegalStateException("Admin accounts require session authentication and staff MFA");
+        }
         if (recoveryEnabled && (!registrationEnabled || !sessionsEnabled)) {
             throw new IllegalStateException("Password recovery requires registration and session authentication");
         }
@@ -74,7 +79,8 @@ class SecurityConfiguration {
             http.oauth2ResourceServer(oauth -> oauth.bearerTokenResolver(request -> {
                 // Credential transport is route-specific: mobile Authorization header or web access cookie.
                 if (isAccountPath(request.getServletPath(), "/api/v1/me")) return bearer.resolve(request);
-                if (isAccountPath(request.getServletPath(), "/api/v1/auth/web/me")) {
+                if (isAccountPath(request.getServletPath(), "/api/v1/auth/web/me")
+                        || (adminAccountsEnabled && isAdminPath(request.getServletPath()))) {
                     Cookie[] cookies = request.getCookies();
                     if (cookies != null) {
                         for (Cookie cookie : cookies) {
@@ -103,6 +109,12 @@ class SecurityConfiguration {
                 auth.requestMatchers(HttpMethod.DELETE, "/api/v1/me/sessions/*",
                         "/api/v1/auth/web/me/sessions/*").authenticated();
             }
+            if (adminAccountsEnabled) {
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/web/admin/accounts/*").authenticated();
+                auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/web/admin/accounts/*/suspend",
+                        "/api/v1/auth/web/admin/accounts/*/reinstate", "/api/v1/auth/web/admin/accounts/*/grant-role",
+                        "/api/v1/auth/web/admin/accounts/*/remove-role").authenticated();
+            }
             auth.anyRequest().denyAll();
         }).build();
     }
@@ -111,6 +123,10 @@ class SecurityConfiguration {
         return path.equals(root) || path.equals(root + "/password") || path.equals(root + "/sessions")
                 || path.equals(root + "/profile") || path.equals(root + "/permissions")
                 || path.startsWith(root + "/sessions/");
+    }
+
+    private static boolean isAdminPath(String path) {
+        return path.startsWith("/api/v1/auth/web/admin/accounts/");
     }
 
     private static void validateOrigin(String value) {
@@ -142,7 +158,8 @@ class SecurityConfiguration {
                 FilterChain chain) throws ServletException, IOException {
             boolean mutation = !Set.of("GET", "HEAD", "OPTIONS", "TRACE").contains(request.getMethod());
             boolean webRoute = Set.of(WEB_ROUTES).contains(request.getServletPath())
-                    || isAccountPath(request.getServletPath(), "/api/v1/auth/web/me");
+                    || isAccountPath(request.getServletPath(), "/api/v1/auth/web/me")
+                    || isAdminPath(request.getServletPath());
             // The resource-server config exempts bearer-token requests from its CSRF filter.
             // Our resolver also accepts the web access cookie, so enforce browser CSRF independently.
             if (mutation && webRoute) {
