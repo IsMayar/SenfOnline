@@ -28,11 +28,12 @@ class IdentitySchemaTests {
     @Test
     void newAccountDefaultsAreFailClosed() {
         UUID id = createPending("pending@example.invalid");
-        assertThat(jdbc.queryForMap("SELECT status, eligibility_state, locale, theme_preference FROM users WHERE id = ?", id))
+        assertThat(jdbc.queryForMap("SELECT status, eligibility_state, locale, theme_preference, age_band FROM users WHERE id = ?", id))
                 .containsEntry("status", "PENDING_VERIFICATION")
                 .containsEntry("eligibility_state", "PENDING")
                 .containsEntry("locale", "en")
-                .containsEntry("theme_preference", "SYSTEM");
+                .containsEntry("theme_preference", "SYSTEM")
+                .containsEntry("age_band", "UNKNOWN");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM user_roles WHERE user_id = ?", Long.class, id))
                 .isZero();
     }

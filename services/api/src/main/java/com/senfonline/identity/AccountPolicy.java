@@ -22,7 +22,8 @@ public final class AccountPolicy {
     public static boolean mayRequestLearningAccess(
             AccountStatus status, boolean emailVerified, EligibilityState eligibility) {
         Objects.requireNonNull(eligibility);
-        // Eligibility is not an enrollment or a payment/learning grant.
+        // Eligibility is necessary, not sufficient. Domain entry points must also apply
+        // reviewed age/guardian/consent checks, ownership and enrollment authorization.
         return mayAuthenticate(status, emailVerified) && eligibility == EligibilityState.ELIGIBLE;
     }
 

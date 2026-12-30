@@ -117,6 +117,10 @@ class AdminAccountService {
                     UPDATE verification_tokens SET invalidated_at = CURRENT_TIMESTAMP
                     WHERE user_id = ? AND used_at IS NULL AND invalidated_at IS NULL
                     """, target);
+            jdbc.update("""
+                    UPDATE guardian_pairing_codes SET invalidated_at = CURRENT_TIMESTAMP
+                    WHERE student_user_id = ? AND used_at IS NULL AND invalidated_at IS NULL
+                    """, target);
             audit.recordAdmin(event, actor, target, role, reason);
             return Result.ok(target(actor, target));
         });

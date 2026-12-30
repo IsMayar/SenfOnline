@@ -84,6 +84,10 @@ class AccountSecurityService {
             jdbc.update("""
                     UPDATE auth_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = ? AND revoked_at IS NULL
                     """, userId);
+            jdbc.update("""
+                    UPDATE guardian_pairing_codes SET invalidated_at = CURRENT_TIMESTAMP
+                    WHERE student_user_id = ? AND used_at IS NULL AND invalidated_at IS NULL
+                    """, userId);
             audit.record(SecurityAudit.Event.PASSWORD_CHANGED, userId);
             return true;
         }));
