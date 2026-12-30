@@ -1,6 +1,6 @@
 # SenfOnline
 
-Live education marketplace for Afghanistan and international students. This repository is the **Phase 0 development foundation**, not the complete platform.
+Live education marketplace for Afghanistan and international students. This repository is the **Phase 1 development foundation**, not the complete platform.
 
 ## Workspace
 - `apps/web` — Next.js / React
@@ -8,6 +8,9 @@ Live education marketplace for Afghanistan and international students. This repo
 - `services/api` — Spring Boot modular monolith, PostgreSQL and Flyway
 - `packages/` — shared design tokens, localization baseline and typed API client
 - `docs/` — architecture, API and QA gates
+- `compose.yaml` — local PostgreSQL infrastructure
+
+See [the repository structure and naming guide](docs/architecture/repository-structure.md) and [local development guide](docs/development/local-development.md).
 
 ## Local development
 Prerequisites: supported Node 22.13+ (or 24), pnpm 11.25.0, Java 21, Docker Compose, and physical iOS/Android developer tooling as applicable.
