@@ -36,3 +36,6 @@ senfonline:
     web-origin: ${SESSION_WEB_ORIGIN:}
   recovery:
     enabled: ${PASSWORD_RECOVERY_ENABLED:false}
+  staff-mfa:
+    enabled: ${STAFF_MFA_ENABLED:false}
+    encryption-key: ${STAFF_MFA_ENCRYPTION_KEY:}

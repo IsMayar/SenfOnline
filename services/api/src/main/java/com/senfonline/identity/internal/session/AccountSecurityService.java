@@ -1,6 +1,7 @@
 package com.senfonline.identity.internal.session;
 
 import com.senfonline.identity.internal.registration.RegistrationRateLimiter;
+import com.senfonline.identity.internal.audit.SecurityAudit;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -16,12 +17,14 @@ class AccountSecurityService {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
     private final RegistrationRateLimiter limiter;
+    private final SecurityAudit audit;
     private final Argon2PasswordEncoder encoder = new Argon2PasswordEncoder(16, 32, 1, 19 * 1024, 2);
 
-    AccountSecurityService(JdbcTemplate jdbc, TransactionTemplate tx, RegistrationRateLimiter limiter) {
+    AccountSecurityService(JdbcTemplate jdbc, TransactionTemplate tx, RegistrationRateLimiter limiter, SecurityAudit audit) {
         this.jdbc = jdbc;
         this.tx = tx;
         this.limiter = limiter;
+        this.audit = audit;
     }
 
     List<SessionView> list(UUID userId, UUID sessionId) {
@@ -46,6 +49,7 @@ class AccountSecurityService {
                     UPDATE auth_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = ?
                       AND family_id = ? AND revoked_at IS NULL
                     """, userId, families.getFirst());
+            audit.record(SecurityAudit.Event.SESSION_REVOKED, userId);
             return true;
         }));
     }
@@ -80,6 +84,7 @@ class AccountSecurityService {
             jdbc.update("""
                     UPDATE auth_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = ? AND revoked_at IS NULL
                     """, userId);
+            audit.record(SecurityAudit.Event.PASSWORD_CHANGED, userId);
             return true;
         }));
     }

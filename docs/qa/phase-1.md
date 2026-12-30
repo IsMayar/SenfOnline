@@ -28,9 +28,14 @@
 ## M1.4 — Account, roles and guardian safety
 - [x] M1.4a self-profile and preferences (language, time zone, theme) implemented.
 - [x] DB-backed self-profile permission mapping, current-session/ownership checks and optimistic version.
-- [x] Profile HTTP and database tests authored; CI pending.
-- [ ] Full domain authorization, teacher approval and role assignment workflows; admin MFA.
-- [ ] Admin suspension/reinstatement, security audit and privileged-role controls.
+- [x] M1.4a CI passed (run 52730072513).
+- [x] M1.4b.1 staff MFA verification, encrypted factor schema, replay prevention and session factor binding.
+- [x] Staff access disabled by default; existing ordinary sessions cannot authenticate newly privileged users.
+- [x] Typed security audit events for staff verification, password changes/resets and own-session revocation.
+- [x] M1.4b.1 synthetic vectors and integration tests authored; CI pending.
+- [ ] Reviewed staff enrollment, recovery, key management and phishing-resistant MFA decision.
+- [ ] Full domain authorization, teacher approval and role assignment workflows.
+- [ ] Admin suspension/reinstatement, audit export/retention and privileged-role controls.
 - [ ] Reviewed guardian eligibility, privacy requests and abuse prevention.
 - [ ] Web and mobile auth screen integration, localization and physical-device QA.
 

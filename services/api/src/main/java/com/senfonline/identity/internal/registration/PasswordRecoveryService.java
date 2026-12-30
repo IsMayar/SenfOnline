@@ -1,5 +1,6 @@
 package com.senfonline.identity.internal.registration;
 
+import com.senfonline.identity.internal.audit.SecurityAudit;
 import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -21,15 +22,17 @@ class PasswordRecoveryService {
     private final RegistrationRateLimiter limiter;
     private final RegistrationMailer mailer;
     private final TaskExecutor executor;
+    private final SecurityAudit audit;
     private final Argon2PasswordEncoder encoder = new Argon2PasswordEncoder(16, 32, 1, 19 * 1024, 2);
 
     PasswordRecoveryService(JdbcTemplate jdbc, TransactionTemplate tx, RegistrationRateLimiter limiter,
-            RegistrationMailer mailer, @Qualifier("registrationEmailExecutor") TaskExecutor executor) {
+            RegistrationMailer mailer, @Qualifier("registrationEmailExecutor") TaskExecutor executor, SecurityAudit audit) {
         this.jdbc = jdbc;
         this.tx = tx;
         this.limiter = limiter;
         this.mailer = mailer;
         this.executor = executor;
+        this.audit = audit;
     }
 
     void forgot(String rawEmail, String source) {
@@ -94,6 +97,7 @@ class PasswordRecoveryService {
                     UPDATE auth_sessions SET revoked_at = CURRENT_TIMESTAMP
                     WHERE user_id = ? AND revoked_at IS NULL
                     """, id);
+            audit.record(SecurityAudit.Event.PASSWORD_RESET, id);
             return active.getFirst();
         });
         if (email == null) return false;

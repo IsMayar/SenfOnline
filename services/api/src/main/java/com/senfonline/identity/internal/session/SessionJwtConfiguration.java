@@ -50,7 +50,7 @@ class SessionJwtConfiguration {
     }
 
     @Bean
-    JwtDecoder sessionJwtDecoder(SecretKey key, JdbcTemplate jdbc) {
+    JwtDecoder sessionJwtDecoder(SecretKey key, JdbcTemplate jdbc, StaffMfa staffMfa) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
         OAuth2TokenValidator<Jwt> sessionValidator = jwt -> {
             try {
@@ -60,13 +60,14 @@ class SessionJwtConfiguration {
                         || !"access".equals(jwt.getClaimAsString("kind"))) return invalid();
                 UUID userId = UUID.fromString(jwt.getSubject());
                 UUID sessionId = UUID.fromString(jwt.getClaimAsString("sid"));
-                List<UUID> current = jdbc.query("""
-                        SELECT s.id FROM auth_sessions s JOIN users u ON u.id = s.user_id
+                List<SessionBinding> current = jdbc.query("""
+                        SELECT s.mfa_factor_id FROM auth_sessions s JOIN users u ON u.id = s.user_id
                         WHERE s.id = ? AND s.user_id = ? AND s.revoked_at IS NULL
                           AND s.expires_at > CURRENT_TIMESTAMP
                           AND u.status = 'ACTIVE' AND u.email_verified_at IS NOT NULL
-                        """, (rs, row) -> rs.getObject(1, UUID.class), sessionId, userId);
-                return current.size() == 1 ? OAuth2TokenValidatorResult.success() : invalid();
+                        """, (rs, row) -> new SessionBinding(rs.getObject(1, UUID.class)), sessionId, userId);
+                return current.size() == 1 && staffMfa.permitsSession(userId, current.getFirst().factor())
+                        ? OAuth2TokenValidatorResult.success() : invalid();
             } catch (RuntimeException ex) {
                 return invalid();
             }
@@ -75,6 +76,8 @@ class SessionJwtConfiguration {
                 JwtValidators.createDefaultWithIssuer(ISSUER), sessionValidator));
         return decoder;
     }
+
+    private record SessionBinding(UUID factor) {}
 
     private static OAuth2TokenValidatorResult invalid() {
         return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Invalid or expired session", null));
