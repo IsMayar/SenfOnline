@@ -22,11 +22,15 @@
 - [ ] Code review; HTTPS cookie test on real browser and native SecureStore transport.
 - [x] Password reset, generic responses, rate limits and session revocation implemented.
 - [x] Authenticated password change and own-session list/revoke HTTP endpoints implemented.
-- [x] M1.3b HTTP tests authored; CI and review pending.
+- [x] M1.3b CI passed after explicit browser-cookie CSRF enforcement (run 52729724884); review pending.
 - [ ] Security audit events, change notification and production email/abuse tests.
 
 ## M1.4 — Account, roles and guardian safety
-- [ ] Self profile/preferences, role/ownership gates, admin MFA.
+- [x] M1.4a self-profile and preferences (language, time zone, theme) implemented.
+- [x] DB-backed self-profile permission mapping, current-session/ownership checks and optimistic version.
+- [x] Profile HTTP and database tests authored; CI pending.
+- [ ] Full domain authorization, teacher approval and role assignment workflows; admin MFA.
+- [ ] Admin suspension/reinstatement, security audit and privileged-role controls.
 - [ ] Reviewed guardian eligibility, privacy requests and abuse prevention.
 - [ ] Web and mobile auth screen integration, localization and physical-device QA.
 

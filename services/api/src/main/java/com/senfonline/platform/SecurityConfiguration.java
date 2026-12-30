@@ -68,7 +68,7 @@ class SecurityConfiguration {
             csrfRepository.setCookieCustomizer(cookie -> cookie.path("/").secure(true).httpOnly(true).sameSite("Strict"));
             XorCsrfTokenRequestAttributeHandler csrfHandler = new XorCsrfTokenRequestAttributeHandler();
             http.csrf(csrf -> csrf.csrfTokenRepository(csrfRepository).csrfTokenRequestHandler(csrfHandler).ignoringRequestMatchers(MOBILE_ROUTES)
-                    .ignoringRequestMatchers("/api/v1/me/password", "/api/v1/me/sessions/*"));
+                    .ignoringRequestMatchers("/api/v1/me/password", "/api/v1/me/sessions/*", "/api/v1/me/profile"));
             http.addFilterBefore(new WebOriginFilter(webOrigin, csrfRepository, csrfHandler), CsrfFilter.class);
             DefaultBearerTokenResolver bearer = new DefaultBearerTokenResolver();
             http.oauth2ResourceServer(oauth -> oauth.bearerTokenResolver(request -> {
@@ -94,7 +94,10 @@ class SecurityConfiguration {
                 auth.requestMatchers(HttpMethod.POST, WEB_ROUTES).permitAll();
                 auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/web/csrf").permitAll();
                 auth.requestMatchers(HttpMethod.GET, "/api/v1/me", "/api/v1/auth/web/me",
-                        "/api/v1/me/sessions", "/api/v1/auth/web/me/sessions").authenticated();
+                        "/api/v1/me/sessions", "/api/v1/auth/web/me/sessions",
+                        "/api/v1/me/profile", "/api/v1/auth/web/me/profile",
+                        "/api/v1/me/permissions", "/api/v1/auth/web/me/permissions").authenticated();
+                auth.requestMatchers(HttpMethod.PUT, "/api/v1/me/profile", "/api/v1/auth/web/me/profile").authenticated();
                 auth.requestMatchers(HttpMethod.POST, "/api/v1/me/password",
                         "/api/v1/auth/web/me/password").authenticated();
                 auth.requestMatchers(HttpMethod.DELETE, "/api/v1/me/sessions/*",
@@ -106,6 +109,7 @@ class SecurityConfiguration {
 
     private static boolean isAccountPath(String path, String root) {
         return path.equals(root) || path.equals(root + "/password") || path.equals(root + "/sessions")
+                || path.equals(root + "/profile") || path.equals(root + "/permissions")
                 || path.startsWith(root + "/sessions/");
     }
 
@@ -136,7 +140,7 @@ class SecurityConfiguration {
         @Override
         protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                 FilterChain chain) throws ServletException, IOException {
-            boolean mutation = "POST".equals(request.getMethod()) || "DELETE".equals(request.getMethod());
+            boolean mutation = !Set.of("GET", "HEAD", "OPTIONS", "TRACE").contains(request.getMethod());
             boolean webRoute = Set.of(WEB_ROUTES).contains(request.getServletPath())
                     || isAccountPath(request.getServletPath(), "/api/v1/auth/web/me");
             // The resource-server config exempts bearer-token requests from its CSRF filter.

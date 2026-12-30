@@ -1,6 +1,6 @@
 # API conventions
 
 Prefix: /api/v1. Public health endpoint: GET /api/v1/health; /actuator/health reports application health.
-Authentication is opt-in and deny-by-default. See [registration](registration.md), [sessions](sessions.md)
-and [account security](account-security.md). OpenAPI generation and remaining domain authorization are
+Authentication is opt-in and deny-by-default. See [registration](registration.md), [sessions](sessions.md),
+[account security](account-security.md), and [self profile](profile.md). OpenAPI generation and remaining domain authorization are
 pending. No payment endpoints.
