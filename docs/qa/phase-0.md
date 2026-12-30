@@ -8,7 +8,7 @@
 - [x] Expo JS exports for iOS, Android and web (not native binaries)
 
 ## Remaining before M0 completion
-- [ ] GitHub Actions pass, including Java 21 test and PostgreSQL Flyway smoke
+- [x] GitHub Actions pass, including Java 21 test and PostgreSQL Flyway smoke (run 52724433465)
 - [ ] Physical iOS and Android development builds
 - [ ] Live media SDK/provider compatibility spike
 - [ ] Approved token assets/fonts and human-reviewed locale dictionaries
