@@ -41,6 +41,12 @@ class SecurityConfiguration {
             @Value("${senfonline.sessions.web-origin:}") String webOrigin,
             ObjectProvider<JwtDecoder> decoder) throws Exception {
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+        // Avoid servlet error dispatch replacing a CSRF/origin 403 with a bearer-auth 401.
+        http.exceptionHandling(exceptions -> exceptions.accessDeniedHandler((request, response, denied) -> {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            response.setContentType("application/problem+json");
+            response.getWriter().write("{\"status\":403,\"title\":\"Forbidden\"}");
+        }));
         if (registrationEnabled) http.csrf(csrf -> csrf.ignoringRequestMatchers(REGISTRATION_ROUTES));
         if (sessionsEnabled) {
             validateOrigin(webOrigin);
@@ -98,7 +104,7 @@ class SecurityConfiguration {
                 FilterChain chain) throws ServletException, IOException {
             if ("POST".equals(request.getMethod()) && Set.of(WEB_ROUTES).contains(request.getServletPath())
                     && !origin.equals(request.getHeader("Origin"))) {
-                response.sendError(HttpServletResponse.SC_FORBIDDEN);
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                 return;
             }
             chain.doFilter(request, response);
