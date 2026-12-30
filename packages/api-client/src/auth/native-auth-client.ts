@@ -1,0 +1,89 @@
+import type { Account, Profile, Session } from './types.ts';
+export type { Account, Profile, Session } from './types.ts';
+export class NativeAuthError extends Error {
+  readonly status: number;
+  constructor(status: number) { super('Account request failed'); this.status = status; }
+}
+type Tokens = { accessToken: string; refreshToken: string; expiresIn: number; refreshExpiresAt: string };
+type Transport = typeof fetch;
+function parseTokens(data: unknown): Tokens {
+  if (!data || typeof data !== 'object') throw new NativeAuthError(503);
+  const t = data as Partial<Tokens>;
+  if (typeof t.accessToken !== 'string' || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(t.accessToken) ||
+      typeof t.refreshToken !== 'string' || !/^[\w-]{43}$/.test(t.refreshToken) ||
+      typeof t.expiresIn !== 'number' || !Number.isFinite(t.expiresIn) || t.expiresIn <= 0 ||
+      typeof t.refreshExpiresAt !== 'string' || !(Date.parse(t.refreshExpiresAt) > Date.now())) throw new NativeAuthError(503);
+  return t as Tokens;
+}
+// Deliberately memory-only until a vetted native secure-storage dependency is available.
+export class NativeAuthClient {
+  private tokens: Tokens | null = null;
+  private tail: Promise<unknown> = Promise.resolve();
+  readonly enabled: boolean;
+  private readonly origin: string;
+  private readonly transport: Transport;
+  constructor(origin: string, enabled: boolean, transport: Transport = fetch) {
+    this.origin = origin; this.transport = transport;
+    try { const url = new URL(origin); this.enabled = enabled && url.protocol === 'https:' && url.origin === origin; }
+    catch { this.enabled = false; }
+  }
+  get hasSession() { return this.tokens !== null; }
+  private queue<T>(task: () => Promise<T>): Promise<T> {
+    const next = this.tail.then(task);
+    this.tail = next.catch(() => undefined);
+    return next;
+  }
+  private async request<T>(path: string, method = 'GET', body?: unknown, access?: string): Promise<T> {
+    if (!this.enabled) throw new NativeAuthError(503);
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (access) headers.Authorization = 'Bearer ' + access;
+    let response: Response;
+    try {
+      response = await this.transport(this.origin + '/api/v1/' + path, {
+        method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+        credentials: 'omit', cache: 'no-store', redirect: 'error',
+      });
+    } catch { throw new NativeAuthError(503); }
+    if (!response.ok) throw new NativeAuthError(response.status);
+    if (response.status === 204) return undefined as T;
+    try { return await response.json() as T; } catch { throw new NativeAuthError(503); }
+  }
+  private async authenticated<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+    if (!this.tokens) throw new NativeAuthError(401);
+    try { return await this.request<T>(path, method, body, this.tokens.accessToken); }
+    catch (e) {
+      if (!(e instanceof NativeAuthError) || e.status !== 401) throw e;
+      // Never automatically repeat mutations. Refresh first only for safe reads.
+      try { this.tokens = parseTokens(await this.request('auth/refresh', 'POST', { refreshToken: this.tokens.refreshToken })); }
+      catch (refreshError) { this.tokens = null; throw refreshError; }
+      if (method !== 'GET') throw e;
+      try { return await this.request<T>(path, method, body, this.tokens.accessToken); }
+      catch (retryError) { if (retryError instanceof NativeAuthError && retryError.status === 401) this.tokens = null; throw retryError; }
+    }
+  }
+  register(input: { displayName: string; email: string; password: string; locale: Account['locale']; timeZone: string }) { return this.request('auth/register', 'POST', input); }
+  verify(token: string) { return this.request('auth/verify-email', 'POST', { token }); }
+  resend(email: string) { return this.request('auth/resend-verification', 'POST', { email }); }
+  forgot(email: string) { return this.request('auth/password/forgot', 'POST', { email }); }
+  reset(token: string, newPassword: string) { return this.queue(async () => { await this.request('auth/password/reset', 'POST', { token, newPassword }); this.tokens = null; }); }
+  login(email: string, password: string) { return this.queue(async () => {
+    if (this.tokens) throw new NativeAuthError(409);
+    this.tokens = parseTokens(await this.request('auth/login', 'POST', { email, password }));
+  }); }
+  logout() { return this.queue(async () => {
+    if (this.tokens) await this.request('auth/logout', 'POST', { refreshToken: this.tokens.refreshToken });
+    this.tokens = null;
+  }); }
+  getAccount() { return this.queue(() => this.authenticated<Account>('me')); }
+  profile() { return this.queue(() => this.authenticated<Profile>('me/profile')); }
+  updateProfile(profile: Omit<Profile, 'id'>) { return this.queue(() => this.authenticated<Profile>('me/profile', 'PUT', profile)); }
+  sessions() { return this.queue(() => this.authenticated<{ items: Session[] }>('me/sessions')); }
+  revoke(id: string, current: boolean) { return this.queue(async () => {
+    await this.authenticated('me/sessions/' + encodeURIComponent(id), 'DELETE');
+    if (current) this.tokens = null;
+  }); }
+  changePassword(currentPassword: string, newPassword: string) { return this.queue(async () => {
+    await this.authenticated('me/password', 'POST', { currentPassword, newPassword }); this.tokens = null;
+  }); }
+}
