@@ -51,6 +51,7 @@ class SecurityConfiguration {
             @Value("${senfonline.staff-mfa.enabled:false}") boolean staffMfaEnabled,
             @Value("${senfonline.admin-accounts.enabled:false}") boolean adminAccountsEnabled,
             @Value("${senfonline.guardian-safety.enabled:false}") boolean guardianSafetyEnabled,
+            @Value("${senfonline.guardian-review.enabled:false}") boolean guardianReviewEnabled,
             ObjectProvider<JwtDecoder> decoder) throws Exception {
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         // Avoid servlet error dispatch replacing a CSRF/origin 403 with a bearer-auth 401.
@@ -59,6 +60,9 @@ class SecurityConfiguration {
             response.setContentType("application/problem+json");
             response.getWriter().write("{\"status\":403,\"title\":\"Forbidden\"}");
         }));
+        if (guardianReviewEnabled && (!guardianSafetyEnabled || !adminAccountsEnabled || !sessionsEnabled || !staffMfaEnabled)) {
+            throw new IllegalStateException("Guardian review requires guardian safety and MFA-protected admin accounts");
+        }
         if (guardianSafetyEnabled && !sessionsEnabled) {
             throw new IllegalStateException("Guardian safety requires session authentication");
         }
@@ -79,14 +83,16 @@ class SecurityConfiguration {
             http.csrf(csrf -> csrf.csrfTokenRepository(csrfRepository).csrfTokenRequestHandler(csrfHandler).ignoringRequestMatchers(MOBILE_ROUTES)
                     .ignoringRequestMatchers("/api/v1/me/password", "/api/v1/me/sessions/*", "/api/v1/me/profile",
                             "/api/v1/me/age-band", "/api/v1/me/guardian-pairing",
-                            "/api/v1/me/guardian-claims", "/api/v1/me/guardian-links/*"));
+                            "/api/v1/me/guardian-claims", "/api/v1/me/guardian-links/*",
+                            "/api/v1/me/guardian-links/*/review"));
             http.addFilterBefore(new WebOriginFilter(webOrigin, csrfRepository, csrfHandler), CsrfFilter.class);
             DefaultBearerTokenResolver bearer = new DefaultBearerTokenResolver();
             http.oauth2ResourceServer(oauth -> oauth.bearerTokenResolver(request -> {
                 // Credential transport is route-specific: mobile Authorization header or web access cookie.
                 if (isAccountPath(request.getServletPath(), "/api/v1/me")) return bearer.resolve(request);
                 if (isAccountPath(request.getServletPath(), "/api/v1/auth/web/me")
-                        || (adminAccountsEnabled && isAdminPath(request.getServletPath()))) {
+                        || (adminAccountsEnabled && isAdminPath(request.getServletPath()))
+                        || (guardianReviewEnabled && isGuardianReviewPath(request.getServletPath()))) {
                     Cookie[] cookies = request.getCookies();
                     if (cookies != null) {
                         for (Cookie cookie : cookies) {
@@ -124,6 +130,12 @@ class SecurityConfiguration {
                 auth.requestMatchers(HttpMethod.DELETE, "/api/v1/me/guardian-pairing", "/api/v1/auth/web/me/guardian-pairing",
                         "/api/v1/me/guardian-links/*", "/api/v1/auth/web/me/guardian-links/*").authenticated();
             }
+            if (guardianReviewEnabled) {
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/me/guardian-links/*/review",
+                        "/api/v1/auth/web/me/guardian-links/*/review", "/api/v1/auth/web/admin/guardian-reviews/*").authenticated();
+                auth.requestMatchers(HttpMethod.POST, "/api/v1/me/guardian-links/*/review",
+                        "/api/v1/auth/web/me/guardian-links/*/review", "/api/v1/auth/web/admin/guardian-reviews/*/decision").authenticated();
+            }
             if (adminAccountsEnabled) {
                 auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/web/admin/accounts/*").authenticated();
                 auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/web/admin/accounts/*/suspend",
@@ -141,6 +153,10 @@ class SecurityConfiguration {
                 || path.equals(root + "/age-band") || path.equals(root + "/guardian-pairing")
                 || path.equals(root + "/guardian-claims") || path.equals(root + "/guardian-links")
                 || path.startsWith(root + "/guardian-links/");
+    }
+
+    private static boolean isGuardianReviewPath(String path) {
+        return path.startsWith("/api/v1/auth/web/admin/guardian-reviews/");
     }
 
     private static boolean isAdminPath(String path) {
@@ -177,7 +193,7 @@ class SecurityConfiguration {
             boolean mutation = !Set.of("GET", "HEAD", "OPTIONS", "TRACE").contains(request.getMethod());
             boolean webRoute = Set.of(WEB_ROUTES).contains(request.getServletPath())
                     || isAccountPath(request.getServletPath(), "/api/v1/auth/web/me")
-                    || isAdminPath(request.getServletPath());
+                    || isAdminPath(request.getServletPath()) || isGuardianReviewPath(request.getServletPath());
             // The resource-server config exempts bearer-token requests from its CSRF filter.
             // Our resolver also accepts the web access cookie, so enforce browser CSRF independently.
             if (mutation && webRoute) {

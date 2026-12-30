@@ -28,7 +28,9 @@ import static org.assertj.core.api.Assertions.assertThat;
         "senfonline.sessions.web-origin=https://staging.example.invalid",
         "senfonline.staff-mfa.enabled=true",
         "senfonline.staff-mfa.encryption-key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-        "senfonline.admin-accounts.enabled=true"
+        "senfonline.admin-accounts.enabled=true",
+        "senfonline.guardian-safety.enabled=true",
+        "senfonline.guardian-review.enabled=true"
 })
 @EnabledIfEnvironmentVariable(named = "SENF_DB_SMOKE", matches = "true")
 class AdminAccountHttpTests {
@@ -102,6 +104,8 @@ class AdminAccountHttpTests {
     private HttpResponse<String> request(String method, String path, String body, String... headers) throws Exception {
         var builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/" + path));
         if ("POST".equals(method)) builder.header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body));
+        else if ("PUT".equals(method)) builder.header("Content-Type", "application/json").PUT(HttpRequest.BodyPublishers.ofString(body));
+        else if ("DELETE".equals(method)) builder.DELETE();
         else builder.GET();
         for (int i = 0; i < headers.length; i += 2) builder.header(headers[i], headers[i + 1]);
         return http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
@@ -182,6 +186,87 @@ class AdminAccountHttpTests {
         Web forbidden = admin();
         assertThat(request("POST", path + "/grant-role", body(2, code(forbidden), "role", "ADMIN"), headers(forbidden))
                 .statusCode()).isEqualTo(400);
+    }
+
+    @Test
+    void guardianReviewIsVersionedPrivateAndNeverGrantsEligibility() throws Exception {
+        UUID studentId = user("STUDENT"), adultId = user("STUDENT"), strangerId = user("STUDENT");
+        Web student = loginWeb(studentId, null), adult = loginWeb(adultId, null), stranger = loginWeb(strangerId,null);
+        assertThat(request("PUT", "auth/web/me/age-band", "{\"ageBand\":\"AGE_13_17\"}", headers(student)).statusCode()).isEqualTo(200);
+        assertThat(request("PUT", "auth/web/me/age-band", "{\"ageBand\":\"AGE_18_PLUS\"}", headers(adult)).statusCode()).isEqualTo(200);
+        var paired = request("POST", "auth/web/me/guardian-pairing", "{}", headers(student));
+        assertThat(paired.statusCode()).isEqualTo(201);
+        String token = field(paired.body(), "token");
+        var claim = request("POST", "auth/web/me/guardian-claims", "{\"token\":\"" + token + "\"}", headers(adult));
+        assertThat(claim.statusCode()).isEqualTo(201);
+        String link = field(claim.body(), "id");
+        String reviewPath = "auth/web/me/guardian-links/" + link + "/review";
+        String acknowledgment = "{\"policyVersion\":\"SENF-GUARDIAN-REQUEST-STAGING-V1\",\"acknowledged\":true}";
+        assertThat(request("POST", reviewPath, acknowledgment, headers(student)).statusCode()).isEqualTo(403);
+        assertThat(request("POST", reviewPath, acknowledgment.replace("true","false"), headers(adult)).statusCode()).isEqualTo(400);
+        var requested = request("POST", reviewPath, acknowledgment, headers(adult));
+        assertThat(requested.statusCode()).isEqualTo(201);
+        String review = field(requested.body(),"id");
+        assertThat(requested.body()).contains("PENDING_REVIEW","stagingOnly").doesNotContain(studentId.toString(),adultId.toString(),token);
+        assertThat(request("POST", reviewPath, acknowledgment, headers(adult)).statusCode()).isEqualTo(409);
+        assertThat(request("GET", reviewPath, "", headers(stranger)).statusCode()).isEqualTo(404);
+        assertThat(request("GET", reviewPath, "", headers(student)).statusCode()).isEqualTo(200);
+        String adminPath = "auth/web/admin/guardian-reviews/" + review;
+        assertThat(request("GET",adminPath,"",headers(adult)).statusCode()).isEqualTo(403);
+        Web reviewer=admin();
+        assertThat(request("GET",adminPath,"",headers(reviewer)).statusCode()).isEqualTo(200);
+        String decision = """
+                {"version":0,"mfaCode":"%s","decision":"REVIEWED_STAGING","reason":"STAGING_REVIEW_COMPLETE"}
+                """.formatted(code(reviewer));
+        assertThat(request("POST",adminPath+"/decision",decision,"Origin",ORIGIN,"Cookie",reviewer.cookies()).statusCode()).isEqualTo(403);
+        decision = """
+                {"version":0,"mfaCode":"%s","decision":"REVIEWED_STAGING","reason":"STAGING_REVIEW_COMPLETE"}
+                """.formatted(reviewer.loginCode());
+        assertThat(request("POST",adminPath+"/decision",decision,headers(reviewer)).statusCode()).isEqualTo(403);
+        decision = """
+                {"version":0,"mfaCode":"%s","decision":"REVIEWED_STAGING","reason":"STAGING_REVIEW_COMPLETE"}
+                """.formatted(code(reviewer));
+        assertThat(request("POST",adminPath+"/decision",decision,headers(reviewer)).statusCode()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT status FROM guardian_links WHERE id=?",String.class,UUID.fromString(link))).isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("SELECT eligibility_state FROM users WHERE id=?",String.class,studentId)).isEqualTo("GUARDIAN_REQUIRED");
+        assertThat(jdbc.queryForList("SELECT role FROM user_roles WHERE user_id=?",String.class,adultId)).containsExactly("STUDENT");
+        assertThat(request("DELETE","auth/web/me/guardian-links/"+link,"",headers(student)).statusCode()).isEqualTo(204);
+        assertThat(request("GET",reviewPath,"",headers(adult)).body()).contains("WITHDRAWN");
+        assertThat(jdbc.queryForObject("SELECT withdrawn_by FROM guardian_consent_records WHERE id=?",UUID.class,UUID.fromString(review))).isEqualTo(studentId);
+        assertThat(jdbc.queryForObject("SELECT reviewed_by FROM guardian_consent_records WHERE id=?",UUID.class,UUID.fromString(review))).isEqualTo(reviewer.id());
+        Web later=admin();
+        String withdrawnDecision = """
+                {"version":2,"mfaCode":"%s","decision":"REVIEWED_STAGING","reason":"STAGING_REVIEW_COMPLETE"}
+                """.formatted(code(later));
+        assertThat(request("POST",adminPath+"/decision",withdrawnDecision,headers(later)).statusCode()).isEqualTo(409);
+    }
+
+    @Test
+    void rejectionAndStaleReviewAreAuditedAndRemainFailClosed() throws Exception {
+        UUID student = user("STUDENT"), guardian = user("STUDENT");
+        Web s = loginWeb(student,null), g = loginWeb(guardian,null);
+        assertThat(request("PUT","auth/web/me/age-band","{\"ageBand\":\"UNDER_13\"}",headers(s)).statusCode()).isEqualTo(200);
+        assertThat(request("PUT","auth/web/me/age-band","{\"ageBand\":\"AGE_18_PLUS\"}",headers(g)).statusCode()).isEqualTo(200);
+        UUID link = UUID.randomUUID();
+        jdbc.update("INSERT INTO guardian_links (id,guardian_user_id,student_user_id) VALUES (?,?,?)",link,guardian,student);
+        var requested = request("POST","auth/web/me/guardian-links/"+link+"/review",
+                "{\"policyVersion\":\"SENF-GUARDIAN-REQUEST-STAGING-V1\",\"acknowledged\":true}",headers(g));
+        assertThat(requested.statusCode()).isEqualTo(201);
+        String id=field(requested.body(),"id"), path="auth/web/admin/guardian-reviews/"+id+"/decision";
+        Web stale=admin();
+        String decision = """
+                {"version":1,"mfaCode":"%s","decision":"REJECTED","reason":"RELATIONSHIP_UNCONFIRMED"}
+                """.formatted(code(stale));
+        assertThat(request("POST",path,decision,headers(stale)).statusCode()).isEqualTo(409);
+        Web principal=admin();
+        decision = """
+                {"version":0,"mfaCode":"%s","decision":"REJECTED","reason":"RELATIONSHIP_UNCONFIRMED"}
+                """.formatted(code(principal));
+        assertThat(request("POST",path,decision,headers(principal)).statusCode()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT status FROM guardian_links WHERE id=?",String.class,link)).isEqualTo("REJECTED");
+        assertThat(jdbc.queryForObject("SELECT eligibility_state FROM users WHERE id=?",String.class,student)).isEqualTo("GUARDIAN_REQUIRED");
+        assertThat(jdbc.queryForList("SELECT event_type FROM security_audit_events WHERE user_id=?",String.class,principal.id()))
+                .contains("GUARDIAN_REVIEW_REJECTED");
     }
 
     private record Web(UUID id, byte[] seed, String loginCode, String cookies, String csrfHeader, String csrf) {}
