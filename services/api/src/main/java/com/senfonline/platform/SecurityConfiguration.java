@@ -34,10 +34,15 @@ class SecurityConfiguration {
             "/api/v1/auth/web/login", "/api/v1/auth/web/refresh", "/api/v1/auth/web/logout"
     };
 
+    private static final String[] RECOVERY_ROUTES = {
+            "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset"
+    };
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
             @Value("${senfonline.registration.enabled:false}") boolean registrationEnabled,
             @Value("${senfonline.sessions.enabled:false}") boolean sessionsEnabled,
+            @Value("${senfonline.recovery.enabled:false}") boolean recoveryEnabled,
             @Value("${senfonline.sessions.web-origin:}") String webOrigin,
             ObjectProvider<JwtDecoder> decoder) throws Exception {
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
@@ -47,19 +52,24 @@ class SecurityConfiguration {
             response.setContentType("application/problem+json");
             response.getWriter().write("{\"status\":403,\"title\":\"Forbidden\"}");
         }));
+        if (recoveryEnabled && (!registrationEnabled || !sessionsEnabled)) {
+            throw new IllegalStateException("Password recovery requires registration and session authentication");
+        }
+        if (recoveryEnabled) http.csrf(csrf -> csrf.ignoringRequestMatchers(RECOVERY_ROUTES));
         if (registrationEnabled) http.csrf(csrf -> csrf.ignoringRequestMatchers(REGISTRATION_ROUTES));
         if (sessionsEnabled) {
             validateOrigin(webOrigin);
             CookieCsrfTokenRepository csrfRepository = new CookieCsrfTokenRepository();
             csrfRepository.setCookieName("__Host-senf-csrf");
             csrfRepository.setCookieCustomizer(cookie -> cookie.path("/").secure(true).httpOnly(true).sameSite("Strict"));
-            http.csrf(csrf -> csrf.csrfTokenRepository(csrfRepository).ignoringRequestMatchers(MOBILE_ROUTES));
+            http.csrf(csrf -> csrf.csrfTokenRepository(csrfRepository).ignoringRequestMatchers(MOBILE_ROUTES)
+                    .ignoringRequestMatchers("/api/v1/me/password", "/api/v1/me/sessions/*"));
             http.addFilterBefore(new WebOriginFilter(webOrigin), CsrfFilter.class);
             DefaultBearerTokenResolver bearer = new DefaultBearerTokenResolver();
             http.oauth2ResourceServer(oauth -> oauth.bearerTokenResolver(request -> {
                 // Credential transport is route-specific: mobile Authorization header or web access cookie.
-                if ("/api/v1/me".equals(request.getServletPath())) return bearer.resolve(request);
-                if ("/api/v1/auth/web/me".equals(request.getServletPath())) {
+                if (isAccountPath(request.getServletPath(), "/api/v1/me")) return bearer.resolve(request);
+                if (isAccountPath(request.getServletPath(), "/api/v1/auth/web/me")) {
                     Cookie[] cookies = request.getCookies();
                     if (cookies != null) {
                         for (Cookie cookie : cookies) {
@@ -73,14 +83,25 @@ class SecurityConfiguration {
         return http.authorizeHttpRequests(auth -> {
             auth.requestMatchers(HttpMethod.GET, "/api/v1/health", "/actuator/health").permitAll();
             if (registrationEnabled) auth.requestMatchers(HttpMethod.POST, REGISTRATION_ROUTES).permitAll();
+            if (recoveryEnabled) auth.requestMatchers(HttpMethod.POST, RECOVERY_ROUTES).permitAll();
             if (sessionsEnabled) {
                 auth.requestMatchers(HttpMethod.POST, MOBILE_ROUTES).permitAll();
                 auth.requestMatchers(HttpMethod.POST, WEB_ROUTES).permitAll();
                 auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/web/csrf").permitAll();
-                auth.requestMatchers(HttpMethod.GET, "/api/v1/me", "/api/v1/auth/web/me").authenticated();
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/me", "/api/v1/auth/web/me",
+                        "/api/v1/me/sessions", "/api/v1/auth/web/me/sessions").authenticated();
+                auth.requestMatchers(HttpMethod.POST, "/api/v1/me/password",
+                        "/api/v1/auth/web/me/password").authenticated();
+                auth.requestMatchers(HttpMethod.DELETE, "/api/v1/me/sessions/*",
+                        "/api/v1/auth/web/me/sessions/*").authenticated();
             }
             auth.anyRequest().denyAll();
         }).build();
+    }
+
+    private static boolean isAccountPath(String path, String root) {
+        return path.equals(root) || path.equals(root + "/password") || path.equals(root + "/sessions")
+                || path.startsWith(root + "/sessions/");
     }
 
     private static void validateOrigin(String value) {
@@ -102,8 +123,10 @@ class SecurityConfiguration {
         @Override
         protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                 FilterChain chain) throws ServletException, IOException {
-            if ("POST".equals(request.getMethod()) && Set.of(WEB_ROUTES).contains(request.getServletPath())
-                    && !origin.equals(request.getHeader("Origin"))) {
+            boolean mutation = "POST".equals(request.getMethod()) || "DELETE".equals(request.getMethod());
+            boolean webRoute = Set.of(WEB_ROUTES).contains(request.getServletPath())
+                    || isAccountPath(request.getServletPath(), "/api/v1/auth/web/me");
+            if (mutation && webRoute && !origin.equals(request.getHeader("Origin"))) {
                 response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                 return;
             }

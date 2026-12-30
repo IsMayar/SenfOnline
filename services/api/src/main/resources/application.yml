@@ -34,3 +34,5 @@ senfonline:
     enabled: ${SESSION_AUTH_ENABLED:false}
     signing-key: ${SESSION_SIGNING_KEY:}
     web-origin: ${SESSION_WEB_ORIGIN:}
+  recovery:
+    enabled: ${PASSWORD_RECOVERY_ENABLED:false}
