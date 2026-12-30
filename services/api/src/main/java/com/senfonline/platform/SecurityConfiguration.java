@@ -7,6 +7,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,6 +22,8 @@ import org.springframework.security.oauth2.server.resource.web.DefaultBearerToke
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 @Configuration
@@ -62,9 +66,10 @@ class SecurityConfiguration {
             CookieCsrfTokenRepository csrfRepository = new CookieCsrfTokenRepository();
             csrfRepository.setCookieName("__Host-senf-csrf");
             csrfRepository.setCookieCustomizer(cookie -> cookie.path("/").secure(true).httpOnly(true).sameSite("Strict"));
-            http.csrf(csrf -> csrf.csrfTokenRepository(csrfRepository).ignoringRequestMatchers(MOBILE_ROUTES)
+            XorCsrfTokenRequestAttributeHandler csrfHandler = new XorCsrfTokenRequestAttributeHandler();
+            http.csrf(csrf -> csrf.csrfTokenRepository(csrfRepository).csrfTokenRequestHandler(csrfHandler).ignoringRequestMatchers(MOBILE_ROUTES)
                     .ignoringRequestMatchers("/api/v1/me/password", "/api/v1/me/sessions/*"));
-            http.addFilterBefore(new WebOriginFilter(webOrigin), CsrfFilter.class);
+            http.addFilterBefore(new WebOriginFilter(webOrigin, csrfRepository, csrfHandler), CsrfFilter.class);
             DefaultBearerTokenResolver bearer = new DefaultBearerTokenResolver();
             http.oauth2ResourceServer(oauth -> oauth.bearerTokenResolver(request -> {
                 // Credential transport is route-specific: mobile Authorization header or web access cookie.
@@ -118,7 +123,15 @@ class SecurityConfiguration {
     private static final class WebOriginFilter extends OncePerRequestFilter {
         private final String origin;
 
-        private WebOriginFilter(String origin) { this.origin = origin; }
+        private final CookieCsrfTokenRepository csrfRepository;
+        private final XorCsrfTokenRequestAttributeHandler csrfHandler;
+
+        private WebOriginFilter(String origin, CookieCsrfTokenRepository csrfRepository,
+                                XorCsrfTokenRequestAttributeHandler csrfHandler) {
+            this.origin = origin;
+            this.csrfRepository = csrfRepository;
+            this.csrfHandler = csrfHandler;
+        }
 
         @Override
         protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
@@ -126,9 +139,19 @@ class SecurityConfiguration {
             boolean mutation = "POST".equals(request.getMethod()) || "DELETE".equals(request.getMethod());
             boolean webRoute = Set.of(WEB_ROUTES).contains(request.getServletPath())
                     || isAccountPath(request.getServletPath(), "/api/v1/auth/web/me");
-            if (mutation && webRoute && !origin.equals(request.getHeader("Origin"))) {
-                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                return;
+            // The resource-server config exempts bearer-token requests from its CSRF filter.
+            // Our resolver also accepts the web access cookie, so enforce browser CSRF independently.
+            if (mutation && webRoute) {
+                CsrfToken expected = csrfRepository.loadToken(request);
+                String actual = expected == null || request.getHeader(expected.getHeaderName()) == null
+                        ? null : csrfHandler.resolveCsrfTokenValue(request, expected);
+                if (!origin.equals(request.getHeader("Origin")) || actual == null
+                        || !MessageDigest.isEqual(expected.getToken().getBytes(StandardCharsets.UTF_8),
+                                actual.getBytes(StandardCharsets.UTF_8))) {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    response.setHeader("Cache-Control", "no-store");
+                    return;
+                }
             }
             chain.doFilter(request, response);
         }

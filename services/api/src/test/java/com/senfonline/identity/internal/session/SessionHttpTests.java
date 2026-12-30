@@ -201,6 +201,9 @@ class SessionHttpTests {
                 .statusCode()).isEqualTo(403);
         assertThat(request("DELETE", "auth/web/me/sessions/" + ownId, "", "Origin", "https://evil.invalid",
                 "Cookie", cookies, csrfHeader, csrfToken).statusCode()).isEqualTo(403);
+        assertThat(request("DELETE", "auth/web/me/sessions/" + ownId, "", "Origin", origin,
+                "Cookie", cookies, csrfHeader, "invalid").statusCode()).isEqualTo(403);
+        assertThat(request("GET", "auth/web/me", "", "Cookie", accessCookie).statusCode()).isEqualTo(200);
         assertThat(request("POST", "auth/web/logout", "{}", "Origin", origin, "Cookie", cookies).statusCode())
                 .isEqualTo(403);
         HttpResponse<String> logout = request("POST", "auth/web/logout", "{}", "Origin", origin,
