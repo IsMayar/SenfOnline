@@ -8,7 +8,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class SecurityAudit {
     public enum Event {
-        STAFF_LOGIN_SUCCEEDED, STAFF_LOGIN_DENIED, PASSWORD_RESET, PASSWORD_CHANGED, SESSION_REVOKED
+        STAFF_LOGIN_SUCCEEDED, STAFF_LOGIN_DENIED, PASSWORD_RESET, PASSWORD_CHANGED, SESSION_REVOKED,
+        ACCOUNT_SUSPENDED, ACCOUNT_REINSTATED, STAFF_ROLE_GRANTED, STAFF_ROLE_REMOVED
     }
 
     private final JdbcTemplate jdbc;
@@ -17,5 +18,11 @@ public class SecurityAudit {
     public void record(Event event, UUID user) {
         jdbc.update("INSERT INTO security_audit_events (id,event_type,user_id) VALUES (?,?,?)",
                 UUID.randomUUID(), event.name(), user);
+    }
+    public void recordAdmin(Event event, UUID actor, UUID subject, String role, String reason) {
+        jdbc.update("""
+                INSERT INTO security_audit_events (id,event_type,user_id,actor_user_id,affected_role,reason_code)
+                VALUES (?,?,?,?,?,?)
+                """, UUID.randomUUID(), event.name(), subject, actor, role, reason);
     }
 }

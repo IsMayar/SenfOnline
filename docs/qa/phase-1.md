@@ -32,10 +32,14 @@
 - [x] M1.4b.1 staff MFA verification, encrypted factor schema, replay prevention and session factor binding.
 - [x] Staff access disabled by default; existing ordinary sessions cannot authenticate newly privileged users.
 - [x] Typed security audit events for staff verification, password changes/resets and own-session revocation.
-- [x] M1.4b.1 synthetic vectors and integration tests authored; CI pending.
+- [x] M1.4b.1 CI passed (run 52731479024).
 - [ ] Reviewed staff enrollment, recovery, key management and phishing-resistant MFA decision.
-- [ ] Full domain authorization, teacher approval and role assignment workflows.
-- [ ] Admin suspension/reinstatement, audit export/retention and privileged-role controls.
+- [x] M1.4b.2 browser-only account controls: MFA step-up, database permission checks, target scope, version checks.
+- [x] Suspend/reinstate and grant/remove four non-admin staff roles (pre-confirmed factor required).
+- [x] Administrative session/token revocation and actor/subject security events.
+- [x] Admin controls HTTP tests authored; CI pending.
+- [ ] Full domain authorization, teacher approval, guardian and privileged enrollment workflows.
+- [ ] Review privileged workflows, staff enrollment/bootstrapping, audit export/retention, and production activation.
 - [ ] Reviewed guardian eligibility, privacy requests and abuse prevention.
 - [ ] Web and mobile auth screen integration, localization and physical-device QA.
 

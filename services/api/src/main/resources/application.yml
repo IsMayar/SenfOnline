@@ -39,3 +39,5 @@ senfonline:
   staff-mfa:
     enabled: ${STAFF_MFA_ENABLED:false}
     encryption-key: ${STAFF_MFA_ENCRYPTION_KEY:}
+  admin-accounts:
+    enabled: ${ADMIN_ACCOUNTS_ENABLED:false}
