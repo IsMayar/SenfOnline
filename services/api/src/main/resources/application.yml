@@ -30,3 +30,7 @@ senfonline:
   registration:
     enabled: ${REGISTRATION_ENABLED:false}
     from-email: ${REGISTRATION_FROM_EMAIL:}
+  sessions:
+    enabled: ${SESSION_AUTH_ENABLED:false}
+    signing-key: ${SESSION_SIGNING_KEY:}
+    web-origin: ${SESSION_WEB_ORIGIN:}
