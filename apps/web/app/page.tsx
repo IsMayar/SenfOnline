@@ -1,14 +1,15 @@
-import { brand } from '@senfonline/design-tokens';
-import { messages } from '@senfonline/i18n';
+'use client';
+import Link from 'next/link';
+import { Logo } from '../src/auth-shell';
+import { PreferenceControls, usePreferences } from '../src/preferences';
 
 export default function Home() {
-  return (
-    <main className="min-h-screen grid place-items-center px-6" style={{ color: brand.navy }}>
-      <section className="w-full max-w-lg">
-        <p className="font-semibold text-sm" style={{ color: brand.teal }}>SenfOnline</p>
-        <h1 className="mt-3 text-4xl font-bold tracking-tight">{messages.en.foundationTitle}</h1>
-        <p className="mt-4 text-slate-600">{messages.en.foundationDescription}</p>
-      </section>
-    </main>
-  );
+  const {t}=usePreferences();
+  return <main className="landing-foundation">
+    <header className="site-header"><Logo/><PreferenceControls/><Link className="secondary" href="/sign-in">{t.signIn}</Link></header>
+    <section className="landing-content"><h1>{t.browse}</h1><p>{t.tagline}</p>
+      <div className="landing-actions"><Link className="primary" href="/sign-up">{t.create}</Link><Link className="secondary" href="/account">{t.account}</Link></div>
+      <p className="staging-note">{t.stage}</p>
+    </section>
+  </main>;
 }
