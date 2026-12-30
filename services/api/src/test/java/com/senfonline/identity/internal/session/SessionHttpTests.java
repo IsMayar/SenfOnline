@@ -45,6 +45,8 @@ class SessionHttpTests {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/" + path));
         if ("POST".equals(verb)) builder.header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body));
+        else if ("PUT".equals(verb)) builder.header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString(body));
         else if ("DELETE".equals(verb)) builder.DELETE();
         else builder.GET();
         for (int i = 0; i < headers.length; i += 2) builder.header(headers[i], headers[i + 1]);
@@ -171,6 +173,50 @@ class SessionHttpTests {
     }
 
     @Test
+    void profilePreferencesAndPermissionsAreAccountScoped() throws Exception {
+        String email = createUser(true);
+        String other = createUser(true);
+        String access = field(request("POST", "auth/login", loginBody(email, PASSWORD)).body(), "accessToken");
+        UUID user = jdbc.queryForObject("SELECT id FROM users WHERE email_normalized = ?", UUID.class, email);
+        UUID otherId = jdbc.queryForObject("SELECT id FROM users WHERE email_normalized = ?", UUID.class, other);
+        String[] auth = {"Authorization", "Bearer " + access};
+        assertThat(request("GET", "me/profile", "").statusCode()).isEqualTo(401);
+        var initial = request("GET", "me/profile", "", auth);
+        assertThat(initial.statusCode()).isEqualTo(200);
+        assertThat(initial.body()).contains(user.toString(), "SYSTEM").doesNotContain(otherId.toString(), "password_hash");
+        assertThat(request("GET", "me/permissions", "", auth).body()).contains("profile:read", "profile:write");
+        String preferences = """
+                {"displayName":"Fictional Learner","locale":"ps-AF","timeZone":"Asia/Kabul","theme":"DARK","version":0}
+                """;
+        assertThat(request("PUT", "me/profile", preferences, auth).statusCode()).isEqualTo(200);
+        assertThat(request("GET", "me/profile", "", auth).body()).contains("Fictional Learner", "ps-AF", "Asia/Kabul", "DARK");
+        assertThat(request("PUT", "me/profile", preferences, auth).statusCode()).isEqualTo(409);
+        assertThat(request("PUT", "me/profile", preferences.replace("ps-AF", "xx").replace(":0", ":1"), auth)
+                .statusCode()).isEqualTo(400);
+        assertThat(request("PUT", "me/profile", preferences.replace("Asia/Kabul", "Not/AZone").replace(":0", ":1"), auth)
+                .statusCode()).isEqualTo(400);
+        String injected = """
+                {"displayName":"Fictional Learner","locale":"ar","timeZone":"UTC","theme":"LIGHT","version":1,
+                 "roles":["ADMIN"],"eligibilityState":"ELIGIBLE","id":"%s"}
+                """.formatted(otherId);
+        // Unknown fields may be rejected or ignored; they must never update protected fields.
+        assertThat(request("PUT", "me/profile", injected, auth).statusCode()).isIn(200, 400);
+        assertThat(jdbc.queryForList("SELECT role FROM user_roles WHERE user_id = ?", String.class, user))
+                .containsExactly("STUDENT");
+        assertThat(jdbc.queryForObject("SELECT eligibility_state FROM users WHERE id = ?", String.class, user))
+                .isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("SELECT display_name FROM users WHERE id = ?", String.class, otherId))
+                .isEqualTo("Synthetic learner");
+        // No cached role claim may authorize after an assignment is removed.
+        jdbc.update("DELETE FROM user_roles WHERE user_id = ?", user);
+        assertThat(request("GET", "me/profile", "", auth).statusCode()).isEqualTo(403);
+        assertThat(request("PUT", "me/profile", preferences, auth).statusCode()).isEqualTo(403);
+        assertThat(request("GET", "me/permissions", "", auth).body()).contains("[]");
+        jdbc.update("UPDATE users SET status = 'SUSPENDED' WHERE id = ?", user);
+        assertThat(request("GET", "me/profile", "", auth).statusCode()).isEqualTo(401);
+    }
+
+    @Test
     void webCookiesRequireCsrfAndOriginAndNeverExposeTokens() throws Exception {
         String email = createUser(true);
         String origin = "https://staging.example.invalid";
@@ -194,6 +240,16 @@ class SessionHttpTests {
         assertThat(request("GET", "auth/web/me", "", "Cookie", accessCookie).statusCode()).isEqualTo(200);
         assertThat(request("GET", "me", "", "Cookie", accessCookie).statusCode()).isEqualTo(401);
         String cookies = csrfCookie + "; " + accessCookie + "; " + refreshCookie;
+        String profile = """
+                {"displayName":"Web Learner","locale":"fa-AF","timeZone":"Asia/Kabul","theme":"LIGHT","version":0}
+                """;
+        assertThat(request("GET", "auth/web/me/profile", "", "Cookie", accessCookie).statusCode()).isEqualTo(200);
+        assertThat(request("PUT", "auth/web/me/profile", profile, "Origin", origin, "Cookie", cookies)
+                .statusCode()).isEqualTo(403);
+        assertThat(request("PUT", "auth/web/me/profile", profile, "Origin", "https://evil.invalid",
+                "Cookie", cookies, csrfHeader, csrfToken).statusCode()).isEqualTo(403);
+        assertThat(request("PUT", "auth/web/me/profile", profile, "Origin", origin,
+                "Cookie", cookies, csrfHeader, csrfToken).statusCode()).isEqualTo(200);
         HttpResponse<String> webSessions = request("GET", "auth/web/me/sessions", "", "Cookie", accessCookie);
         assertThat(webSessions.statusCode()).isEqualTo(200);
         String ownId = field(webSessions.body(), "id");

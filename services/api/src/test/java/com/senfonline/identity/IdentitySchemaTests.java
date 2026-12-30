@@ -28,12 +28,22 @@ class IdentitySchemaTests {
     @Test
     void newAccountDefaultsAreFailClosed() {
         UUID id = createPending("pending@example.invalid");
-        assertThat(jdbc.queryForMap("SELECT status, eligibility_state, locale FROM users WHERE id = ?", id))
+        assertThat(jdbc.queryForMap("SELECT status, eligibility_state, locale, theme_preference FROM users WHERE id = ?", id))
                 .containsEntry("status", "PENDING_VERIFICATION")
                 .containsEntry("eligibility_state", "PENDING")
-                .containsEntry("locale", "en");
+                .containsEntry("locale", "en")
+                .containsEntry("theme_preference", "SYSTEM");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM user_roles WHERE user_id = ?", Long.class, id))
                 .isZero();
+    }
+
+    @Test
+    void seededProfilePermissionsAreLimitedAndThemeIsConstrained() {
+        assertThat(jdbc.queryForList("SELECT DISTINCT permission FROM role_permissions ORDER BY permission", String.class))
+                .containsExactly("profile:read", "profile:write");
+        UUID id = createPending("invalid-theme@example.invalid");
+        assertThatThrownBy(() -> jdbc.update("UPDATE users SET theme_preference = 'INVALID' WHERE id = ?", id))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
