@@ -1,4 +1,11 @@
 spring:
+  mail:
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
   application:
     name: senfonline-api
   datasource:
@@ -19,3 +26,7 @@ management:
   endpoint:
     health:
       show-details: never
+senfonline:
+  registration:
+    enabled: ${REGISTRATION_ENABLED:false}
+    from-email: ${REGISTRATION_FROM_EMAIL:}
