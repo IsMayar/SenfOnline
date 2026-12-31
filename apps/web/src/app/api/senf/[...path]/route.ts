@@ -9,7 +9,7 @@ function fail(status: number, code: string) {
 
 async function handle(request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const path = (await params).path.join('/');
-  if (!allowedPath(path, request.method, process.env.SENF_WEB_TEACHER_ENABLED === 'true', process.env.SENF_WEB_TEACHER_ADMIN_ENABLED === 'true')) return fail(404, 'NOT_FOUND');
+  if (!allowedPath(path, request.method, process.env.SENF_WEB_TEACHER_ENABLED === 'true', process.env.SENF_WEB_TEACHER_ADMIN_ENABLED === 'true', process.env.SENF_WEB_COURSES_ENABLED === 'true')) return fail(404, 'NOT_FOUND');
   if (process.env.SENF_WEB_AUTH_ENABLED !== 'true') return fail(503, 'AUTH_UNAVAILABLE');
   const query = adminQueueQuery(path, request.method, new URL(request.url).searchParams);
   if (query === null) return fail(400, 'INVALID_REQUEST');

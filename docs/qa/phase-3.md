@@ -30,3 +30,27 @@
   approval and staging-only publication, MFA replay denial and teacher eligibility
   revalidation. Database retains the synthetic-only and non-public constraints.
 - Production publication, catalog discovery and frontend integration remain gated.
+
+## 3.4 — Web course management
+- Enable the backend synthetic flags in `.env` (catalog, course management and
+  course review, plus existing teacher/staff dependencies).
+- Set `SENF_WEB_COURSES_ENABLED=true` in `apps/web/.env.local` alongside
+  `SENF_WEB_AUTH_ENABLED=true`, `SENF_WEB_TEACHER_ENABLED=true` and the exact
+  HTTPS origin/upstream. Admin requires `SENF_WEB_TEACHER_ADMIN_ENABLED=true`.
+  Restart both processes after configuration changes. Defaults remain disabled.
+- Sign in using an existing approved and activated synthetic teacher. From
+  Account → My courses, create a private/group course with a category, subject,
+  any teaching language and objectives. Verify required fields, save, reload,
+  update and submit. Check draft discard confirmation with a separate draft.
+- In another browser profile, use an enrolled synthetic test admin. Account →
+  Course reviews; verify the submitted course, request corrections using a
+  fresh code, then switch to teacher to edit/resubmit. Approve, then use a new
+  unused code for staging publication. Verify teacher history and locked editing.
+- Exercise rejection with a separate course, pagination, stale-version reload,
+  expiry/unauthorized access, the four interface locales and light/dark themes.
+  No real/public catalog, payment, recording or scheduling access is enabled.
+- Automated web tests cover strict route allowlists, canonical pagination,
+  payload limits, cookie-only proxy transport, Origin, multilingual course
+  validation and status/reason rules. Browser/manual end-to-end with the live
+  development database remains a separate verification step.
+- Native course screens are intentionally the next client integration step.

@@ -2,7 +2,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { teacherCopy, teacherAdminCopy } from '@senfonline/i18n';
+import { teacherCopy, teacherAdminCopy, courseCopy } from '@senfonline/i18n';
 import { auth, AuthError, type Account, type Profile, type Session } from '@/features/auth/api/web-auth-client';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { errorMessage } from '@/features/auth/lib/auth-error';
@@ -10,7 +10,7 @@ import { PasswordField } from '@/features/auth/components/PasswordField';
 import { PreferenceControls } from '@/features/preferences/components/PreferenceControls';
 import { updatePreferences, usePreferences } from '@/features/preferences/preferences-store';
 
-export function AccountScreen({teacherEnabled=false,teacherAdminEnabled=false}: {teacherEnabled?:boolean;teacherAdminEnabled?:boolean}) {
+export function AccountScreen({teacherEnabled=false,teacherAdminEnabled=false,coursesEnabled=false,courseAdminEnabled=false}: {teacherEnabled?:boolean;teacherAdminEnabled?:boolean;coursesEnabled?:boolean;courseAdminEnabled?:boolean}) {
   const router=useRouter();
   const {t,locale}=usePreferences();
   const [account,setAccount]=useState<Account|null>(null),[profile,setProfile]=useState<Profile|null>(null);
@@ -60,6 +60,8 @@ export function AccountScreen({teacherEnabled=false,teacherAdminEnabled=false}: 
       {error&&<p className="error" role="alert">{error}</p>}{message&&<p className="notice" role="status">{message}</p>}
       {teacherEnabled&&<section className="panel teacher-account-entry"><div><h2>{teacherCopy[locale].title}</h2><p>{teacherCopy[locale].subtitle}</p></div><Link className="primary" href="/account/teacher-application">{teacherCopy[locale].continue}</Link></section>}
       {teacherAdminEnabled&&account.roles.includes('ADMIN')&&<section className="panel teacher-account-entry"><h2>{teacherAdminCopy[locale].title}</h2><Link className="primary" href="/admin/teacher-applications">{teacherAdminCopy[locale].queue}</Link></section>}
+      {coursesEnabled&&account.roles.includes('TEACHER')&&<section className="panel teacher-account-entry"><div><h2>{courseCopy[locale].title}</h2><p>{courseCopy[locale].subtitle}</p></div><Link className="primary" href="/account/courses">{courseCopy[locale].list}</Link></section>}
+      {courseAdminEnabled&&account.roles.includes('ADMIN')&&<section className="panel teacher-account-entry"><div><h2>{courseCopy[locale].adminTitle}</h2><p>{courseCopy[locale].adminSubtitle}</p></div><Link className="primary" href="/admin/courses">{courseCopy[locale].review}</Link></section>}
       <div className="account-grid">
         <section className="panel"><h2>{t.profile}</h2>
           {profile?<form className="auth-form" key={profile.version} onSubmit={save}><fieldset disabled={busy}>
