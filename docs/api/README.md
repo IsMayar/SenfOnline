@@ -8,3 +8,5 @@ See [the education catalog](catalog.md) for Phase 3.1 taxonomy and draft-course 
 See [private teacher course drafts](course-drafts.md) for Phase 3.2.
 
 - [Course submission and review](course-review.md)
+
+- [Web course management integration](course-web.md)

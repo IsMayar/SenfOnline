@@ -28,7 +28,22 @@ const reviewDetail = new RegExp('^'+queuePath+'/'+uuid+'$');
 const reviewDecision = new RegExp('^'+queuePath+'/'+uuid+'/decision$');
 const activationDetail = new RegExp('^auth/web/admin/teacher-activations/'+uuid+'$');
 const activationMutation = new RegExp('^auth/web/admin/teacher-activations/'+uuid+'/(activate|revoke)$');
-export function allowedPath(path: string, method: string, teacherEnabled = false, adminEnabled = false): boolean {
+const coursesPath='auth/web/me/courses';
+const courseAdminPath='auth/web/admin/courses';
+const catalogPath='auth/web/me/catalog/categories';
+const courseDetail=new RegExp('^'+coursesPath+'/'+uuid+'$');
+const courseMutation=new RegExp('^'+coursesPath+'/'+uuid+'/(submit|discard)$');
+const courseAdminDetail=new RegExp('^'+courseAdminPath+'/'+uuid+'$');
+const courseAdminDecision=new RegExp('^'+courseAdminPath+'/'+uuid+'/decision$');
+const catalogSubjects=new RegExp('^'+catalogPath+'/[a-z0-9]+(-[a-z0-9]+)*/subjects$');
+export function allowedPath(path: string, method: string, teacherEnabled = false, adminEnabled = false, coursesEnabled = false): boolean {
+  if (teacherEnabled && coursesEnabled) {
+    if (method==='GET' && (path===coursesPath||courseDetail.test(path)||path===catalogPath||catalogSubjects.test(path))) return true;
+    if (method==='POST' && (path===coursesPath||courseMutation.test(path))) return true;
+    if (method==='PUT' && courseDetail.test(path)) return true;
+    if (adminEnabled && method==='GET' && (path===courseAdminPath||courseAdminDetail.test(path))) return true;
+    if (adminEnabled && method==='POST' && courseAdminDecision.test(path)) return true;
+  }
   if (teacherEnabled && adminEnabled) {
     if (method==='GET' && (path===queuePath||reviewDetail.test(path)||activationDetail.test(path))) return true;
     if (method==='POST' && (reviewDecision.test(path)||activationMutation.test(path))) return true;
@@ -58,17 +73,36 @@ export function exactHttpsOrigin(value: string | undefined): string | null {
 
 // Application text may use multibyte scripts and JSON escapes; keep all other auth requests at 8 KiB.
 export function bodyLimit(path: string, method: string): number {
-  return path === 'auth/web/me/teacher-application' && method === 'PUT' ? 65536 : 8192;
+  if(path==='auth/web/me/teacher-application'&&method==='PUT')return 65536;
+  return (path===coursesPath && method==='POST') || (courseDetail.test(path) && method==='PUT') ? 131072 : 8192;
 }
 
-// Only the review queue accepts query parameters; validate and reconstruct them.
+// Only named pagination/filter parameters are forwarded, canonicalized and bounded.
 export function adminQueueQuery(path: string, method: string, params: URLSearchParams): string | null {
-  if (!path.startsWith('auth/web/admin/')) return '';
-  if (path!==queuePath||method!=='GET') return params.size===0?'':null;
-  const allowed=new Set(['status','limit','offset']);
-  for(const key of params.keys()) if(!allowed.has(key)||params.getAll(key).length!==1)return null;
-  const status=params.get('status')??'SUBMITTED',limit=params.get('limit')??'25',offset=params.get('offset')??'0';
-  if(!['SUBMITTED','APPROVED','REJECTED'].includes(status)||!/^\d{1,3}$/.test(limit)||Number(limit)<1||Number(limit)>100
-    ||!/^\d{1,5}$/.test(offset)||Number(offset)>10000)return null;
-  return '?'+new URLSearchParams({status,limit:String(Number(limit)),offset:String(Number(offset))}).toString();
+  const isCatalog=path===catalogPath||catalogSubjects.test(path);
+  const isOwnerQueue=path===coursesPath;
+  const isReviewQueue=path===queuePath||path===courseAdminPath;
+  const isCourseRoute=path.startsWith(coursesPath+'/')||path.startsWith(courseAdminPath+'/')||isCatalog;
+  if(!isCatalog&&!isOwnerQueue&&!isReviewQueue) {
+    return path.startsWith('auth/web/admin/')||isCourseRoute ? (params.size===0?'':null) : '';
+  }
+  if(method!=='GET')return params.size===0?'':null;
+  const allowed=new Set(['limit','offset',...(isCatalog?['locale']:isReviewQueue?['status']:[])]);
+  for(const key of params.keys())if(!allowed.has(key)||params.getAll(key).length!==1)return null;
+  const limit=params.get('limit')??'25',offset=params.get('offset')??'0';
+  if(!/^\d{1,3}$/.test(limit)||Number(limit)<1||Number(limit)>100||!/^\d{1,5}$/.test(offset)||Number(offset)>10000)return null;
+  const result=new URLSearchParams();
+  if(isReviewQueue){
+    const status=params.get('status')??'SUBMITTED';
+    const statuses=path===courseAdminPath?['SUBMITTED','APPROVED','REJECTED','CHANGES_REQUESTED','PUBLISHED']:['SUBMITTED','APPROVED','REJECTED'];
+    if(!statuses.includes(status))return null;
+    result.set('status',status);
+  }
+  if(isCatalog){
+    const locale=params.get('locale')??'en';
+    if(!['en','fa-AF','ps-AF','ar'].includes(locale))return null;
+    result.set('locale',locale);
+  }
+  result.set('limit',String(Number(limit)));result.set('offset',String(Number(offset)));
+  return '?'+result.toString();
 }
