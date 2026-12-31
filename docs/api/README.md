@@ -10,3 +10,5 @@ See [private teacher course drafts](course-drafts.md) for Phase 3.2.
 - [Course submission and review](course-review.md)
 
 - [Web course management integration](course-web.md)
+
+- [Native course management](course-native.md) — Phase 3.5 owner UI and opt-in.

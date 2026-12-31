@@ -1,3 +1,4 @@
+import type { CatalogEntry, CourseDetail, CourseDraft, CoursePage, CourseSummary } from '../course/types.ts';
 import type { TeacherApplication, TeacherDraft, TeacherProfile } from '../teacher/types.ts';
 import type { Account, Profile, Session } from './types.ts';
 export type { Account, Profile, Session } from './types.ts';
@@ -23,13 +24,15 @@ export class NativeAuthClient {
   private tail: Promise<unknown> = Promise.resolve();
   readonly enabled: boolean;
   readonly teacherEnabled: boolean;
+  readonly coursesEnabled: boolean;
   private readonly origin: string;
   private readonly transport: Transport;
-  constructor(origin: string, enabled: boolean, transport: Transport = fetch, teacherEnabled = false) {
+  constructor(origin: string, enabled: boolean, transport: Transport = fetch, teacherEnabled = false, coursesEnabled = false) {
     this.origin = origin; this.transport = transport;
     try { const url = new URL(origin); this.enabled = enabled && url.protocol === 'https:' && url.origin === origin; }
     catch { this.enabled = false; }
     this.teacherEnabled = this.enabled && teacherEnabled;
+    this.coursesEnabled = this.teacherEnabled && coursesEnabled;
   }
   get hasSession() { return this.tokens !== null; }
   private queue<T>(task: () => Promise<T>): Promise<T> {
@@ -89,6 +92,48 @@ export class NativeAuthClient {
     return this.teacherRequest<TeacherApplication>('me/teacher-application/withdraw', 'POST', {version});
   }
   teacherProfile() { return this.teacherRequest<TeacherProfile>('me/teacher-profile'); }
+  private courseRequest<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+    if (!this.coursesEnabled) return Promise.reject(new NativeAuthError(503));
+    return this.queue(() => this.authenticated<T>(path, method, body));
+  }
+  private courseById<T>(id: string, suffix = '', method = 'GET', body?: unknown): Promise<T> {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
+      return Promise.reject(new NativeAuthError(400));
+    return this.courseRequest<T>('me/courses/' + id + suffix, method, body);
+  }
+  listCourses(offset = 0) {
+    if (!Number.isInteger(offset) || offset < 0 || offset > 10000) return Promise.reject(new NativeAuthError(400));
+    return this.courseRequest<CoursePage<CourseSummary>>('me/courses?limit=25&offset=' + offset);
+  }
+  courseDetail(id: string) { return this.courseById<CourseDetail>(id); }
+  createCourse(draft: CourseDraft) { return this.courseRequest<CourseDetail>('me/courses', 'POST', draft); }
+  updateCourse(id: string, version: number, draft: CourseDraft) {
+    return this.courseById<CourseDetail>(id, '', 'PUT', {...draft, version});
+  }
+  submitCourse(id: string, version: number) { return this.courseById<CourseDetail>(id, '/submit', 'POST', {version}); }
+  discardCourse(id: string, version: number) { return this.courseById<void>(id, '/discard', 'POST', {version}); }
+  private taxonomy(path: string, locale: Account['locale']): Promise<CatalogEntry[]> {
+    if (!this.coursesEnabled) return Promise.reject(new NativeAuthError(503));
+    if (!['en','fa-AF','ps-AF','ar'].includes(locale)) return Promise.reject(new NativeAuthError(400));
+    // Serialize the full paginated read with the same session, not a different account between pages.
+    return this.queue(async () => {
+      const items: CatalogEntry[] = [];
+      let offset: number | null = 0;
+      while (offset !== null) {
+        const result: CoursePage<CatalogEntry> = await this.authenticated(path + '?locale=' + locale + '&limit=100&offset=' + offset);
+        if (!Array.isArray(result.items) || (result.nextOffset !== null &&
+          (!Number.isInteger(result.nextOffset) || result.nextOffset <= offset || result.nextOffset > 10000))) throw new NativeAuthError(503);
+        items.push(...result.items);
+        offset = result.nextOffset;
+      }
+      return items;
+    });
+  }
+  courseCategories(locale: Account['locale']) { return this.taxonomy('me/catalog/categories', locale); }
+  courseSubjects(category: string, locale: Account['locale']) {
+    if (category.length > 64 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(category)) return Promise.reject(new NativeAuthError(400));
+    return this.taxonomy('me/catalog/categories/' + category + '/subjects', locale);
+  }
   register(input: { displayName: string; email: string; password: string; locale: Account['locale']; timeZone: string }) { return this.request('auth/register', 'POST', input); }
   verify(token: string) { return this.request('auth/verify-email', 'POST', { token }); }
   resend(email: string) { return this.request('auth/resend-verification', 'POST', { email }); }
