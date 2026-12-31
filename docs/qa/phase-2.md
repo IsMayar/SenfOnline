@@ -40,3 +40,12 @@ role-alone denial, eligibility loss and revocation. Real activation/publication
 and teaching capability remain blocked; profile reading is the sole new teacher
 permission. V011 adds profile/review foreign keys, activation permission and audit
 events. No frontend proxy/UI in this step.
+
+## 2.5 Web teacher application
+
+Unit tests cover opt-in proxy allowlist, admin/native denial, bounded draft size,
+multilingual subject/language validation, duplicate labels, experience bounds and
+submission completeness. Manual staging checks: sign in with synthetic eligible
+adult fixtures, create/save/submit/withdraw, verify status and decision reason,
+profile gating, stale edit recovery, narrow/mobile layouts, RTL and theme switching.
+No real accounts, admin UI or payments.

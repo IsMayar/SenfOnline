@@ -1,2 +1,5 @@
 import { AccountScreen } from '@/features/account/screens/AccountScreen';
-export default function AccountPage() { return <AccountScreen />; }
+export const dynamic='force-dynamic';
+export default function AccountPage() {
+  return <AccountScreen teacherEnabled={process.env.SENF_WEB_TEACHER_ENABLED==='true'&&process.env.SENF_WEB_AUTH_ENABLED==='true'}/>;
+}

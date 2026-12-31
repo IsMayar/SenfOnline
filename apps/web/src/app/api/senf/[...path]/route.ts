@@ -1,4 +1,4 @@
-import { allowedPath, authCookies, exactHttpsOrigin, safeResponseCookie } from '@/server/auth/auth-proxy-policy';
+import { allowedPath, bodyLimit, authCookies, exactHttpsOrigin, safeResponseCookie } from '@/server/auth/auth-proxy-policy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -9,7 +9,7 @@ function fail(status: number, code: string) {
 
 async function handle(request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const path = (await params).path.join('/');
-  if (!allowedPath(path, request.method)) return fail(404, 'NOT_FOUND');
+  if (!allowedPath(path, request.method, process.env.SENF_WEB_TEACHER_ENABLED === 'true')) return fail(404, 'NOT_FOUND');
   if (process.env.SENF_WEB_AUTH_ENABLED !== 'true') return fail(503, 'AUTH_UNAVAILABLE');
   const origin = exactHttpsOrigin(process.env.SENF_WEB_ORIGIN);
   const upstream = process.env.SENF_API_ORIGIN;
@@ -42,7 +42,7 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
         const { done, value } = await reader.read();
         if (done) break;
         bytes += value.byteLength;
-        if (bytes > 8192) { await reader.cancel(); return fail(413, 'INVALID_REQUEST'); }
+        if (bytes > bodyLimit(path, request.method)) { await reader.cancel(); return fail(413, 'INVALID_REQUEST'); }
         chunks.push(value);
       }
       body = Buffer.concat(chunks).toString('utf8');
