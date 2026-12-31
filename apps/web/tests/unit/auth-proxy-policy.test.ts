@@ -4,6 +4,8 @@ import { allowedPath, authCookies, exactHttpsOrigin, safeResponseCookie } from '
 
 test('web allowlist rejects native credentials, admin routes, traversal and unknown methods',()=>{
   assert.equal(allowedPath('auth/web/login','POST'),true);
+  assert.equal(allowedPath('auth/password/verify-reset-token','POST'),true);
+  assert.equal(allowedPath('auth/password/verify-reset-token','GET'),false);
   assert.equal(allowedPath('auth/web/me','GET'),true);
   assert.equal(allowedPath('auth/login','POST'),false);
   assert.equal(allowedPath('auth/web/admin/accounts/x/suspend','POST'),false);

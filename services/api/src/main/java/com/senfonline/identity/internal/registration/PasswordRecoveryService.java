@@ -61,6 +61,22 @@ class PasswordRecoveryService {
         if (token != null) deliver(() -> mailer.sendPasswordReset(email, token));
     }
 
+    // A UX preflight only: neither consumes the token nor grants a session.
+    // Final reset independently revalidates eligibility and consumes atomically.
+    boolean verifyResetToken(String token, String source) {
+        throttle("reset-source", source, 30);
+        if (!VerificationTokens.validFormat(token)) return false;
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1 FROM verification_tokens t JOIN users u ON u.id = t.user_id
+                    WHERE t.token_hash = ? AND t.purpose = 'RESET_PASSWORD'
+                      AND t.used_at IS NULL AND t.invalidated_at IS NULL
+                      AND t.expires_at > CURRENT_TIMESTAMP AND u.status = 'ACTIVE'
+                      AND u.email_verified_at IS NOT NULL
+                )
+                """, Boolean.class, VerificationTokens.digest(token)));
+    }
+
     boolean reset(String token, String newPassword, String source) {
         throttle("reset-source", source, 30);
         if (!VerificationTokens.validFormat(token) || !validPassword(newPassword)) return false;

@@ -34,6 +34,14 @@ class PasswordRecoveryController {
         return ResponseEntity.accepted().header(HttpHeaders.CACHE_CONTROL, "no-store").body(ACCEPTED);
     }
 
+    @PostMapping("/verify-reset-token")
+    ResponseEntity<?> verifyResetToken(@Valid @RequestBody VerifyResetInput input, HttpServletRequest request) {
+        if (!service.verifyResetToken(input.token(), request.getRemoteAddr())) {
+            return problem(HttpStatus.BAD_REQUEST, "INVALID_RESET_TOKEN", "Reset token invalid or expired.");
+        }
+        return ResponseEntity.noContent().header(HttpHeaders.CACHE_CONTROL, "no-store").build();
+    }
+
     @PostMapping("/reset")
     ResponseEntity<?> reset(@Valid @RequestBody ResetInput input, HttpServletRequest request) {
         if (!service.reset(input.token(), input.newPassword(), request.getRemoteAddr())) {
@@ -63,6 +71,10 @@ class PasswordRecoveryController {
 
     record ForgotInput(@NotBlank @Size(max = 320) String email) {
         @Override public String toString() { return "ForgotInput[redacted]"; }
+    }
+
+    record VerifyResetInput(@NotBlank @Size(max = 100) String token) {
+        @Override public String toString() { return "VerifyResetInput[redacted]"; }
     }
 
     record ResetInput(@NotBlank @Size(max = 100) String token,

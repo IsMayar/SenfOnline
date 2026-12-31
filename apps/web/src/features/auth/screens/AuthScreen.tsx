@@ -1,23 +1,30 @@
 'use client';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { auth, rememberEmail, rememberedEmail } from '../api/web-auth-client';
 import { errorMessage } from '../lib/auth-error';
+import { recoveryFlow } from '../lib/recovery-flow';
 import { PasswordField } from '../components/PasswordField';
 import { AuthShell } from '../components/AuthShell';
 import { usePreferences } from '@/features/preferences/preferences-store';
 
-export type Mode = 'sign-in'|'sign-up'|'verify-email'|'forgot-password'|'reset-password';
+export type Mode = 'sign-in'|'sign-up'|'verify-email'|'forgot-password'|'verify-recovery-token'|'reset-password';
 export function AuthScreen({mode}: {mode:Mode}) {
   const router=useRouter();
   const {locale,t}=usePreferences();
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
   const [resend,setResend]=useState(false);
   const [completed,setCompleted]=useState(false);
-  const title=mode==='sign-in'?t.welcome:mode==='sign-up'?t.create:mode==='verify-email'?t.verify:mode==='forgot-password'?t.forgotTitle:t.reset;
-  const sub=mode==='sign-in'?t.signInSub:mode==='sign-up'?t.registerSub:mode==='verify-email'?t.verifySub:mode==='forgot-password'?t.forgotSub:t.resetSub;
-  const submit=mode==='sign-in'?t.signIn:mode==='sign-up'?t.create:mode==='verify-email'?t.verify:mode==='forgot-password'?t.send:t.reset;
+  const recovery = mode==='verify-recovery-token';
+  const reset = mode==='reset-password';
+  const canReset = !reset || completed || recoveryFlow.getToken() !== null;
+  useEffect(() => {
+    if (!canReset) router.replace('/verify-recovery-token');
+  }, [canReset, router]);
+  const title=mode==='sign-in'?t.welcome:mode==='sign-up'?t.create:mode==='verify-email'?t.verify:mode==='forgot-password'?t.forgotTitle:recovery?t.verifyRecovery:t.newPassword;
+  const sub=mode==='sign-in'?t.signInSub:mode==='sign-up'?t.registerSub:mode==='verify-email'?t.verifySub:mode==='forgot-password'?t.forgotSub:recovery?t.verifyRecoverySub:t.resetSub;
+  const submit=mode==='sign-in'?t.signIn:mode==='sign-up'?t.create:mode==='verify-email'?t.verify:mode==='forgot-password'?t.send:recovery?t.continueRecovery:t.reset;
   async function run(task:()=>Promise<void>) {
     if(busy)return;
     setBusy(true);setError('');setMessage('');
@@ -34,9 +41,12 @@ export function AuthScreen({mode}: {mode:Mode}) {
         rememberEmail(get('email').trim());router.push('/verify-email');return;
       }
       if(mode==='verify-email'){await auth.verify(get('token').trim());setMessage(t.verified);setCompleted(true);return;}
-      if(mode==='forgot-password'){await auth.forgot(get('email').trim());rememberEmail(get('email').trim());router.push('/reset-password');return;}
+      if(mode==='forgot-password'){recoveryFlow.clear();await auth.forgot(get('email').trim());rememberEmail(get('email').trim());router.push('/verify-recovery-token');return;}
+      if(recovery){if(await recoveryFlow.verify(get('token').trim(),auth.verifyResetToken))router.replace('/reset-password');return;}
       if(get('password')!==get('confirm')){setError(t.mismatch);return;}
-      await auth.reset(get('token').trim(),get('password'));setMessage(t.resetDone);setCompleted(true);
+      const token=recoveryFlow.getToken();
+      if(!token){router.replace('/verify-recovery-token');return;}
+      await auth.reset(token,get('password'));recoveryFlow.clear();setMessage(t.resetDone);setCompleted(true);
     });
   }
   return <AuthShell>
@@ -44,11 +54,11 @@ export function AuthScreen({mode}: {mode:Mode}) {
     {mode==='sign-up'&&<p className="staging-note">{t.stage}</p>}
     {message&&<p className="notice" role="status">{message}</p>}
     {error&&<p className="error" role="alert">{error}</p>}
-    {!completed&&<form onSubmit={onSubmit} className="auth-form">
+    {!completed&&canReset&&<form onSubmit={onSubmit} className="auth-form">
       <fieldset disabled={busy}>
         {mode==='sign-up'&&<label className="field">{t.name}<input name="name" autoComplete="name" required maxLength={120}/></label>}
         {['sign-in','sign-up','forgot-password'].includes(mode)&&<label className="field">{t.email}<input name="email" type="email" autoComplete="email" required maxLength={320} dir="ltr" placeholder="you@example.com"/></label>}
-        {['verify-email','reset-password'].includes(mode)&&<label className="field">{mode==='verify-email'?t.token:t.recovery}<input name="token" type="text" autoComplete="off" spellCheck={false} required minLength={43} maxLength={100} dir="ltr"/><small>{t.codeHint}</small></label>}
+        {(mode==='verify-email'||recovery)&&<label className="field">{mode==='verify-email'?t.token:t.recovery}<input name="token" type="text" autoComplete="off" spellCheck={false} required minLength={43} maxLength={100} dir="ltr"/><small>{t.codeHint}</small></label>}
         {['sign-in','sign-up','reset-password'].includes(mode)&&<PasswordField label={mode==='reset-password'?t.newPassword:t.password} newPassword={mode!=='sign-in'} t={t}/>}
         {mode==='sign-in'&&<Link href="/forgot-password" className="forgot-link">{t.forgot}</Link>}
         {(mode==='sign-up'||mode==='reset-password')&&<><PasswordField name="confirm" label={t.confirm} newPassword t={t}/><small>{t.passwordHint}</small></>}
@@ -61,8 +71,9 @@ export function AuthScreen({mode}: {mode:Mode}) {
         <label className="field">{t.email}<input name="email" required type="email" dir="ltr"/></label><button className="secondary" disabled={busy}>{t.resend}</button>
       </form>}
     </div>}
+    {(recovery||reset)&&!completed&&<div className="secondary-actions"><Link href="/forgot-password" onClick={()=>recoveryFlow.clear()}>{t.forgotTitle}</Link>{reset&&<Link href="/verify-recovery-token" onClick={()=>recoveryFlow.clear()}>{t.verifyRecovery}</Link>}</div>}
     <div className="secondary-actions">
-      {mode==='sign-in'?<>{t.newHere} <Link href="/sign-up">{t.create}</Link></>:<Link href="/sign-in">{mode==='sign-up'?t.already+' '+t.signIn:t.backSignIn}</Link>}
+      {mode==='sign-in'?<>{t.newHere} <Link href="/sign-up">{t.create}</Link></>:<Link href="/sign-in" onClick={()=>{if(recovery||reset)recoveryFlow.clear();}}>{mode==='sign-up'?t.already+' '+t.signIn:t.backSignIn}</Link>}
     </div>
   </AuthShell>;
 }
