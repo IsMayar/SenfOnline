@@ -41,7 +41,7 @@ class IdentitySchemaTests {
     @Test
     void seededProfilePermissionsAreLimitedAndThemeIsConstrained() {
         assertThat(jdbc.queryForList("SELECT DISTINCT permission FROM role_permissions WHERE role <> 'ADMIN' ORDER BY permission", String.class))
-                .containsExactly("profile:read", "profile:write", "teacher:profile:read");
+                .containsExactly("course:draft:manage", "profile:read", "profile:write", "teacher:profile:read");
         assertThat(jdbc.queryForList("SELECT permission FROM role_permissions WHERE role = 'ADMIN' ORDER BY permission", String.class))
                 .containsExactly("account:read", "account:reinstate", "account:suspend", "guardian:review", "profile:read", "profile:write", "staff:grant", "staff:remove", "teacher:activate", "teacher:review");
         UUID id = createPending("invalid-theme@example.invalid");

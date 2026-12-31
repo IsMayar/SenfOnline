@@ -56,6 +56,7 @@ class SecurityConfiguration {
             @Value("${senfonline.teacher-review.enabled:false}") boolean teacherReviewEnabled,
             @Value("${senfonline.teacher-activation.enabled:false}") boolean teacherActivationEnabled,
             @Value("${senfonline.catalog.enabled:false}") boolean catalogEnabled,
+            @Value("${senfonline.course-management.enabled:false}") boolean courseManagementEnabled,
             ObjectProvider<JwtDecoder> decoder) throws Exception {
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         // Avoid servlet error dispatch replacing a CSRF/origin 403 with a bearer-auth 401.
@@ -64,6 +65,9 @@ class SecurityConfiguration {
             response.setContentType("application/problem+json");
             response.getWriter().write("{\"status\":403,\"title\":\"Forbidden\"}");
         }));
+        if (courseManagementEnabled && (!catalogEnabled || !teacherActivationEnabled || !sessionsEnabled)) {
+            throw new IllegalStateException("Course drafts require catalog and teacher activation");
+        }
         if (catalogEnabled && !sessionsEnabled) {
             throw new IllegalStateException("Protected catalog requires session authentication");
         }
@@ -101,7 +105,8 @@ class SecurityConfiguration {
                             "/api/v1/me/age-band", "/api/v1/me/guardian-pairing",
                             "/api/v1/me/guardian-claims", "/api/v1/me/guardian-links/*",
                             "/api/v1/me/guardian-links/*/review", "/api/v1/me/teacher-application",
-                            "/api/v1/me/teacher-application/submit", "/api/v1/me/teacher-application/withdraw"));
+                            "/api/v1/me/teacher-application/submit", "/api/v1/me/teacher-application/withdraw",
+                            "/api/v1/me/courses", "/api/v1/me/courses/*", "/api/v1/me/courses/*/discard"));
             http.addFilterBefore(new WebOriginFilter(webOrigin, csrfRepository, csrfHandler), CsrfFilter.class);
             DefaultBearerTokenResolver bearer = new DefaultBearerTokenResolver();
             http.oauth2ResourceServer(oauth -> oauth.bearerTokenResolver(request -> {
@@ -139,6 +144,13 @@ class SecurityConfiguration {
                         "/api/v1/auth/web/me/password").authenticated();
                 auth.requestMatchers(HttpMethod.DELETE, "/api/v1/me/sessions/*",
                         "/api/v1/auth/web/me/sessions/*").authenticated();
+            }
+            if (courseManagementEnabled) {
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/me/courses", "/api/v1/me/courses/*",
+                        "/api/v1/auth/web/me/courses", "/api/v1/auth/web/me/courses/*").authenticated();
+                auth.requestMatchers(HttpMethod.POST, "/api/v1/me/courses", "/api/v1/me/courses/*/discard",
+                        "/api/v1/auth/web/me/courses", "/api/v1/auth/web/me/courses/*/discard").authenticated();
+                auth.requestMatchers(HttpMethod.PUT, "/api/v1/me/courses/*", "/api/v1/auth/web/me/courses/*").authenticated();
             }
             if (catalogEnabled) {
                 auth.requestMatchers(HttpMethod.GET, "/api/v1/me/catalog/categories",
@@ -200,6 +212,8 @@ class SecurityConfiguration {
                 || path.startsWith(root + "/guardian-links/") || path.equals(root + "/teacher-application")
                 || path.equals(root + "/teacher-application/submit") || path.equals(root + "/teacher-application/withdraw")
                 || path.equals(root + "/teacher-profile")
+                || path.equals(root + "/courses")
+                || path.matches(java.util.regex.Pattern.quote(root) + "/courses/[^/]+(/discard)?")
                 || path.equals(root + "/catalog/categories")
                 || path.matches(java.util.regex.Pattern.quote(root) + "/catalog/categories/[^/]+/subjects");
     }

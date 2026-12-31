@@ -53,3 +53,5 @@ senfonline:
     enabled: ${TEACHER_ACTIVATION_ENABLED:false}
   catalog:
     enabled: ${CATALOG_ENABLED:false}
+  course-management:
+    enabled: ${COURSE_MANAGEMENT_ENABLED:false}

@@ -13,3 +13,12 @@
   must pass before merging.
 - No UI, public discovery, active teaching, recording or payment tests in this
   foundation stage. Real browser/device verification remains open from Phase 2.
+
+## 3.2 — Teacher-owned course drafts
+- Native and cookie HTTP tests cover actual approved and activated teachers,
+  anonymous/unapproved/role-only denial, owner isolation, CSRF and wrong Origin,
+  private/group constraints, invalid taxonomy, duplicate languages, ordered
+  objectives, optimistic version conflict, discard and cascade, and eligibility
+  loss/revocation with preserved private draft.
+- V013 adds a dedicated teacher capability and ordered objectives.
+- No frontend or physical device tests yet; no production launch.
