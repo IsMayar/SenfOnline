@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { type Account, type Profile, type Session } from '@senfonline/api-client';
-import { teacherCopy } from '@senfonline/i18n';
+import { courseCopy, teacherCopy } from '@senfonline/i18n';
 import { auth } from '@/lib/api/native-api-client';
 import { Button, Field, Label } from '@/components/ui';
 import { Screen } from '@/components/layout/Screen';
@@ -53,6 +53,7 @@ export default function AccountScreen() {
     {account && profile && <>
       <Label>{account.displayName}</Label><Label muted>{t.pending}</Label>
       {auth.teacherEnabled && <Button secondary disabled={busy} title={teacherCopy[locale].continue} onPress={() => router.push('/teacher-application')} />}
+      {auth.coursesEnabled && account.roles.includes('TEACHER') && account.eligibilityState==='ELIGIBLE' && <Button secondary disabled={busy} title={courseCopy[locale].title} onPress={() => router.push('/courses')} />}
       <Label heading>{t.profile}</Label>
       <Field label={t.name} value={profile.displayName} onChangeText={displayName => setProfile({ ...profile, displayName })} maxLength={120} editable={!busy} />
       <Field label={t.timeZone} value={profile.timeZone} onChangeText={timeZone => setProfile({ ...profile, timeZone })} maxLength={80} editable={!busy} />

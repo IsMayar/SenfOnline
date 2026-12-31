@@ -53,4 +53,26 @@
   payload limits, cookie-only proxy transport, Origin, multilingual course
   validation and status/reason rules. Browser/manual end-to-end with the live
   development database remains a separate verification step.
-- Native course screens are intentionally the next client integration step.
+- Native course screens are covered in Phase 3.5 below.
+
+## 3.5 — Native teacher course management
+
+- In isolated native test builds only, set `EXPO_PUBLIC_SENF_NATIVE_COURSES_ENABLED=true`
+  in `apps/mobile/.env.local` together with the existing native auth/teacher flags
+  and exact trusted HTTPS API origin; enable backend course/catalog/review dependencies.
+  Restart Expo. Native web export does not enable bearer auth.
+- Sign in as an existing eligible, approved and activated synthetic teacher.
+  Account → My courses; test empty list, pagination, category/subject selection
+  in each locale, private/group capacity, Unicode languages and ordered objectives.
+- Create a draft, edit/save, leave/reopen, submit and read review history.
+  Request corrections through the existing web admin with fresh MFA, then
+  edit/resubmit in the native app. Verify editing locks after submission and
+  acceptance/rejection; staging publication is not publicly visible.
+- Discard only a separate DRAFT after confirmation. Test conflict/uncertain
+  mutation recovery by reloading, access revocation, expired credentials,
+  disabled flags, direct routes, light/dark and right-to-left rendering.
+- Automated native transport tests cover flag dependencies, no session,
+  exact owner paths, bearer-only requests, versioned mutations, invalid paths,
+  multilingual pagination and no automatic mutation replay.
+- Native iOS/Android bundles are verified by CI; physical-device end-to-end
+  interaction, trusted TLS and layout verification remain manual release gates.
