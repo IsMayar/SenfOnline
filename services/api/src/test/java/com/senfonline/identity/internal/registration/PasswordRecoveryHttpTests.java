@@ -50,6 +50,7 @@ class PasswordRecoveryHttpTests {
     private static String loginBody(String email, String password) {
         return "{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}";
     }
+    private static String tokenBody(String token) { return "{\"token\":\"" + token + "\"}"; }
     private static String resetBody(String token) {
         return "{\"token\":\"" + token + "\",\"newPassword\":\"" + NEW + "\"}";
     }
@@ -89,9 +90,24 @@ class PasswordRecoveryHttpTests {
                 INSERT INTO verification_tokens (id,user_id,purpose,token_hash,expires_at)
                 VALUES (?,?,'VERIFY_EMAIL',?,CURRENT_TIMESTAMP + INTERVAL '15 minutes')
                 """, UUID.randomUUID(), id, VerificationTokens.digest(verification));
+        var checked = post("password/verify-reset-token", tokenBody(token));
+        assertThat(checked.statusCode()).isEqualTo(204);
+        assertThat(checked.headers().firstValue("Cache-Control")).hasValue("no-store");
+        assertThat(post("password/verify-reset-token", tokenBody(token)).statusCode()).isEqualTo(204);
+        assertThat(post("password/verify-reset-token", tokenBody(verification)).statusCode()).isEqualTo(400);
+        assertThat(post("password/verify-reset-token", tokenBody(VerificationTokens.generate())).statusCode()).isEqualTo(400);
+        assertThat(post("password/verify-reset-token", tokenBody("invalid")).statusCode()).isEqualTo(400);
+        String expired = VerificationTokens.generate();
+        jdbc.update("""
+                INSERT INTO verification_tokens (id,user_id,purpose,token_hash,created_at,expires_at)
+                VALUES (?,?,'RESET_PASSWORD',?,CURRENT_TIMESTAMP - INTERVAL '16 minutes',CURRENT_TIMESTAMP - INTERVAL '1 minute')
+                """, UUID.randomUUID(), id, VerificationTokens.digest(expired));
+        assertThat(post("password/verify-reset-token", tokenBody(expired)).statusCode()).isEqualTo(400);
+        assertThat(me(access)).isEqualTo(200);
         assertThat(post("password/reset", resetBody(verification)).statusCode()).isEqualTo(400);
         assertThat(post("password/reset", resetBody(token)).statusCode()).isEqualTo(204);
         assertThat(post("password/reset", resetBody(token)).statusCode()).isEqualTo(400);
+        assertThat(post("password/verify-reset-token", tokenBody(token)).statusCode()).isEqualTo(400);
         verify(mailer, timeout(10000)).sendPasswordChanged(eq(email));
         assertThat(jdbc.queryForList("SELECT event_type FROM security_audit_events WHERE user_id = ?", String.class, id))
                 .containsExactly("PASSWORD_RESET");

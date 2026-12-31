@@ -61,6 +61,7 @@ export const auth = {
   verify: (token: string) => api('auth/verify-email', 'POST', { token }),
   resend: (email: string) => api('auth/resend-verification', 'POST', { email }),
   forgot: (email: string) => api('auth/password/forgot', 'POST', { email }),
+  verifyResetToken: (token: string) => api<void>('auth/password/verify-reset-token', 'POST', { token }),
   reset: (token: string, newPassword: string) => api('auth/password/reset', 'POST', { token, newPassword }),
   login: (email: string, password: string) => serialized(() => api('auth/web/login', 'POST', { email, password }, true)),
   logout: () => serialized(() => api('auth/web/logout', 'POST', {}, true)),

@@ -1,2 +1,3 @@
 export { checkHealth, type Health } from './health/health-client.ts';
 export { NativeAuthClient, NativeAuthError, type Account, type Profile, type Session } from './auth/native-auth-client.ts';
+export { RecoveryTokenState } from './auth/recovery-token-state.ts';

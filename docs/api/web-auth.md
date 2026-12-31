@@ -1,7 +1,7 @@
 # M1.5a — Web account UI and same-origin authentication
 
 Production buildable Next.js/React screens:
-- /sign-in, /sign-up, /verify-email, /forgot-password, /reset-password
+- /sign-in, /sign-up, /verify-email, /forgot-password, /verify-recovery-token, /reset-password
 - /account: identity lookup, profile/preferences, session list/revocation, password change, logout
 - /: interim guest landing route (not the approved complete public-site homepage)
 

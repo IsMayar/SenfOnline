@@ -66,6 +66,7 @@ export class NativeAuthClient {
   verify(token: string) { return this.request('auth/verify-email', 'POST', { token }); }
   resend(email: string) { return this.request('auth/resend-verification', 'POST', { email }); }
   forgot(email: string) { return this.request('auth/password/forgot', 'POST', { email }); }
+  verifyResetToken(token: string) { return this.request<void>('auth/password/verify-reset-token', 'POST', { token }); }
   reset(token: string, newPassword: string) { return this.queue(async () => { await this.request('auth/password/reset', 'POST', { token, newPassword }); this.tokens = null; }); }
   login(email: string, password: string) { return this.queue(async () => {
     if (this.tokens) throw new NativeAuthError(409);

@@ -39,7 +39,7 @@ class SecurityConfiguration {
     };
 
     private static final String[] RECOVERY_ROUTES = {
-            "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset"
+            "/api/v1/auth/password/forgot", "/api/v1/auth/password/verify-reset-token", "/api/v1/auth/password/reset"
     };
 
     @Bean

@@ -5,6 +5,7 @@ These routes use the existing identity schema, without payment or billing depend
 | Method | Path | Success |
 | --- | --- | --- |
 | POST | /api/v1/auth/password/forgot | 202 generic response |
+| POST | /api/v1/auth/password/verify-reset-token | 204 |
 | POST | /api/v1/auth/password/reset | 204 |
 | GET | /api/v1/me/sessions | 200 |
 | DELETE | /api/v1/me/sessions/{id} | 204 |
@@ -22,6 +23,7 @@ sessions and PASSWORD_RECOVERY_ENABLED=true. Inconsistent flag configuration fai
 - Forgot accepts JSON `{"email":"user@example.invalid"}`. A valid email receives the same
   202 message whether the account exists, is ineligible or is locally address-throttled.
   Malformed input receives 400; source throttling receives 429.
+- Verify reset token accepts JSON `{"token":"<emailed token>"}`. It returns 204 only for a live reset token of an active verified account, otherwise generic 400 (or 429). It is read-only, does not consume tokens, grant sessions or extend expiration, and shares the reset source rate budget.
 - Reset accepts JSON `{"token":"<emailed token>","newPassword":"<new password>"}`.
   Passwords must be nonblank and 15–128 characters. Reset tokens have 256 random bits,
   are stored as SHA-256 digests, expire after 15 minutes, and are single use.
@@ -30,12 +32,14 @@ sessions and PASSWORD_RECOVERY_ENABLED=true. Inconsistent flag configuration fai
   must not be logged. On success, invalidate outstanding tokens and revoke every session
   transactionally; the user must sign in again. Send a reset confirmation email.
 - Forgot source limit: 20 per 10-minute fixed window; address: 3 per hour. Reset source
-  limit: 30 per 10-minute window. Counters persist in PostgreSQL. Trusted ingress and
+  limit (verification and reset combined): 30 per 10-minute window. Counters persist in PostgreSQL. Trusted ingress and
   abuse protection are required before enabling public traffic.
 - The generic response prevents direct response-body enumeration; timing differences
   have not been measured or eliminated. SMTP uses an in-memory bounded executor and
   is best-effort. Durable encrypted email outbox, delivery retries, localization and
   timing/abuse tests remain pre-launch requirements.
+
+Web and native routes follow forgot-password → verify-recovery-token → reset-password. The verified token is held in process memory only and never included in a navigation URL or persistent storage. Refreshing the web page or restarting the native app requires token re-entry. Reset independently checks the token again; successful reset consumes it atomically.
 
 ## Session management and password changes
 

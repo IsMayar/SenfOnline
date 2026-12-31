@@ -10,6 +10,7 @@ const endpoints: Record<string, readonly string[]> = {
   'auth/verify-email': ['POST'],
   'auth/resend-verification': ['POST'],
   'auth/password/forgot': ['POST'],
+  'auth/password/verify-reset-token': ['POST'],
   'auth/password/reset': ['POST'],
   'auth/web/me/profile': ['GET', 'PUT'],
   'auth/web/me/password': ['POST'],
