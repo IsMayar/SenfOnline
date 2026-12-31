@@ -53,6 +53,7 @@ class SecurityConfiguration {
             @Value("${senfonline.guardian-safety.enabled:false}") boolean guardianSafetyEnabled,
             @Value("${senfonline.guardian-review.enabled:false}") boolean guardianReviewEnabled,
             @Value("${senfonline.teacher-applications.enabled:false}") boolean teacherApplicationsEnabled,
+            @Value("${senfonline.teacher-review.enabled:false}") boolean teacherReviewEnabled,
             ObjectProvider<JwtDecoder> decoder) throws Exception {
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         // Avoid servlet error dispatch replacing a CSRF/origin 403 with a bearer-auth 401.
@@ -61,6 +62,9 @@ class SecurityConfiguration {
             response.setContentType("application/problem+json");
             response.getWriter().write("{\"status\":403,\"title\":\"Forbidden\"}");
         }));
+        if (teacherReviewEnabled && (!teacherApplicationsEnabled || !sessionsEnabled || !staffMfaEnabled || !adminAccountsEnabled)) {
+            throw new IllegalStateException("Teacher review requires teacher applications and MFA-protected admin accounts");
+        }
         if (teacherApplicationsEnabled && !sessionsEnabled) {
             throw new IllegalStateException("Teacher applications require session authentication");
         }
@@ -97,7 +101,8 @@ class SecurityConfiguration {
                 if (isAccountPath(request.getServletPath(), "/api/v1/me")) return bearer.resolve(request);
                 if (isAccountPath(request.getServletPath(), "/api/v1/auth/web/me")
                         || (adminAccountsEnabled && isAdminPath(request.getServletPath()))
-                        || (guardianReviewEnabled && isGuardianReviewPath(request.getServletPath()))) {
+                        || (guardianReviewEnabled && isGuardianReviewPath(request.getServletPath()))
+                        || (teacherReviewEnabled && isTeacherReviewPath(request.getServletPath()))) {
                     Cookie[] cookies = request.getCookies();
                     if (cookies != null) {
                         for (Cookie cookie : cookies) {
@@ -151,6 +156,11 @@ class SecurityConfiguration {
                 auth.requestMatchers(HttpMethod.POST, "/api/v1/me/guardian-links/*/review",
                         "/api/v1/auth/web/me/guardian-links/*/review", "/api/v1/auth/web/admin/guardian-reviews/*/decision").authenticated();
             }
+            if (teacherReviewEnabled) {
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/web/admin/teacher-applications",
+                        "/api/v1/auth/web/admin/teacher-applications/*").authenticated();
+                auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/web/admin/teacher-applications/*/decision").authenticated();
+            }
             if (adminAccountsEnabled) {
                 auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/web/admin/accounts/*").authenticated();
                 auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/web/admin/accounts/*/suspend",
@@ -169,6 +179,11 @@ class SecurityConfiguration {
                 || path.equals(root + "/guardian-claims") || path.equals(root + "/guardian-links")
                 || path.startsWith(root + "/guardian-links/") || path.equals(root + "/teacher-application")
                 || path.equals(root + "/teacher-application/submit") || path.equals(root + "/teacher-application/withdraw");
+    }
+
+    private static boolean isTeacherReviewPath(String path) {
+        return path.equals("/api/v1/auth/web/admin/teacher-applications")
+                || path.startsWith("/api/v1/auth/web/admin/teacher-applications/");
     }
 
     private static boolean isGuardianReviewPath(String path) {
@@ -209,7 +224,8 @@ class SecurityConfiguration {
             boolean mutation = !Set.of("GET", "HEAD", "OPTIONS", "TRACE").contains(request.getMethod());
             boolean webRoute = Set.of(WEB_ROUTES).contains(request.getServletPath())
                     || isAccountPath(request.getServletPath(), "/api/v1/auth/web/me")
-                    || isAdminPath(request.getServletPath()) || isGuardianReviewPath(request.getServletPath());
+                    || isAdminPath(request.getServletPath()) || isGuardianReviewPath(request.getServletPath())
+                    || isTeacherReviewPath(request.getServletPath());
             // The resource-server config exempts bearer-token requests from its CSRF filter.
             // Our resolver also accepts the web access cookie, so enforce browser CSRF independently.
             if (mutation && webRoute) {

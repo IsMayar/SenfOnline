@@ -43,7 +43,7 @@ class IdentitySchemaTests {
         assertThat(jdbc.queryForList("SELECT DISTINCT permission FROM role_permissions WHERE role <> 'ADMIN' ORDER BY permission", String.class))
                 .containsExactly("profile:read", "profile:write");
         assertThat(jdbc.queryForList("SELECT permission FROM role_permissions WHERE role = 'ADMIN' ORDER BY permission", String.class))
-                .containsExactly("account:read", "account:reinstate", "account:suspend", "guardian:review", "profile:read", "profile:write", "staff:grant", "staff:remove");
+                .containsExactly("account:read", "account:reinstate", "account:suspend", "guardian:review", "profile:read", "profile:write", "staff:grant", "staff:remove", "teacher:review");
         UUID id = createPending("invalid-theme@example.invalid");
         assertThatThrownBy(() -> jdbc.update("UPDATE users SET theme_preference = 'INVALID' WHERE id = ?", id))
                 .isInstanceOf(DataIntegrityViolationException.class);
