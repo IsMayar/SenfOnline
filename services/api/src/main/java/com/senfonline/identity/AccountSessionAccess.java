@@ -45,6 +45,15 @@ public class AccountSessionAccess {
                 """,Boolean.class,user));
     }
 
+    /** Caller must hold the account lock. Profile access alone is insufficient for course writes. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean hasCourseDraftPermission(UUID user) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role=ur.role
+                    WHERE ur.user_id=? AND ur.role='TEACHER' AND rp.permission='course:draft:manage')
+                """,Boolean.class,user));
+    }
+
     /** Scope and limits must come from trusted server code, never a request body. */
     public boolean allowMutation(String scope, UUID user, String source, int accountLimit, int sourceLimit) {
         return limiter.allow(scope + "-source", source, sourceLimit, 600)

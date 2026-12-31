@@ -31,6 +31,7 @@ import static org.mockito.Mockito.verify;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "senfonline.registration.enabled=true",
         "senfonline.catalog.enabled=true",
+        "senfonline.course-management.enabled=true",
         "senfonline.registration.from-email=sender@example.invalid",
         "senfonline.sessions.enabled=true",
         "senfonline.sessions.signing-key=Y2ktdGVzdC1vbmx5LXN5bnRoZXRpYy1rZXktbm90LXJlYWw=",
@@ -57,7 +58,7 @@ class TeacherActivationHttpTests {
     @BeforeEach
     void clearSyntheticSourceBucket() {
         // The CI database is synthetic and reused across HTTP test classes.
-        jdbc.update("DELETE FROM registration_rate_limits WHERE scope IN ('login-source','teacher-review-source','teacher-activation-source','teacher-application-source','register-source','verify-source')");
+        jdbc.update("DELETE FROM registration_rate_limits WHERE scope IN ('login-source','teacher-review-source','teacher-activation-source','teacher-application-source','course-draft-source','register-source','verify-source')");
     }
 
     private UUID user(String role) {
@@ -351,6 +352,90 @@ class TeacherActivationHttpTests {
         var realLogin=request("POST","auth/login",credentials(real,null).replace("@example.invalid","@example.com"));
         assertThat(realLogin.statusCode()).isEqualTo(200);
         assertThat(request("GET",nativePath,"","Authorization","Bearer "+field(realLogin.body(),"accessToken")).statusCode()).isEqualTo(403);
+    }
+
+    private String[] nativeLogin(UUID user) throws Exception {
+        var login=request("POST","auth/login",credentials(user,null));
+        assertThat(login.statusCode()).isEqualTo(200);
+        return new String[]{"Authorization","Bearer "+field(login.body(),"accessToken")};
+    }
+
+    private void activateFixture(UUID application) throws Exception {
+        approve(application,admin());
+        Web staff=admin();
+        assertThat(request("POST",ROOT+application+"/activate",activation(2,code(staff)),headers(staff)).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void eligibleTeacherCourseDraftManagementIsPrivateVersionedAndRevocable() throws Exception {
+        String nativePath="me/courses",webPath="auth/web/me/courses";
+        String draft="""
+                {"title":"Synthetic algebra","description":"Practice equations","categoryCode":"mathematics",
+                "subjectCode":"algebra","classType":"PRIVATE","capacity":1,
+                "languages":["日本語","دری","پښتو"],"learningObjectives":["Solve equations","Check solutions"]}
+                """;
+        UUID applicant=user("STUDENT"), app=application(applicant,true);
+        assertThat(request("POST",nativePath,draft,nativeLogin(applicant)).statusCode()).isEqualTo(403);
+        activateFixture(app);
+        String[] owner=nativeLogin(applicant);
+        Web ownerWeb=loginWeb(applicant,null);
+        assertThat(request("GET",nativePath,"").statusCode()).isEqualTo(401);
+        assertThat(request("GET",webPath,"",owner).statusCode()).isEqualTo(401);
+        assertThat(request("POST",webPath,draft,"Origin",ORIGIN,"Cookie",ownerWeb.cookies()).statusCode()).isEqualTo(403);
+        assertThat(request("POST",webPath,draft,"Origin","https://wrong.example.invalid","Cookie",ownerWeb.cookies(),ownerWeb.csrfHeader(),ownerWeb.csrf()).statusCode()).isEqualTo(403);
+        assertThat(request("POST",nativePath,draft.replace("PRIVATE","RECORDED"),owner).statusCode()).isEqualTo(400);
+        assertThat(request("POST",nativePath,draft.replace("\"capacity\":1","\"capacity\":2"),owner).statusCode()).isEqualTo(400);
+        assertThat(request("POST",nativePath,draft.replace("algebra","pashto"),owner).statusCode()).isEqualTo(400);
+        assertThat(request("POST",nativePath,draft.replace("\"日本語\",\"دری\",\"پښتو\"","\"English\",\"english\""),owner).statusCode()).isEqualTo(400);
+
+        var created=request("POST",nativePath,draft,owner);
+        assertThat(created.statusCode()).isEqualTo(201);
+        assertThat(created.headers().firstValue("Cache-Control")).hasValue("no-store");
+        String id=field(created.body(),"id");
+        assertThat(created.body()).contains("日本語","دری","پښتو","Solve equations","DRAFT");
+        assertThat(created.body().replaceAll("\\s+","")).contains("\"publicVisible\":false","\"version\":0");
+        assertThat(request("GET",webPath+"/"+id,"",headers(ownerWeb)).body()).isEqualTo(created.body());
+        assertThat(request("GET",nativePath+"?limit=100","",owner).body()).contains(id,"Synthetic algebra");
+        assertThat(request("GET",nativePath+"?limit=101","",owner).statusCode()).isEqualTo(400);
+
+        UUID second=user("STUDENT"), secondApp=application(second,true);
+        activateFixture(secondApp);
+        String[] other=nativeLogin(second);
+        assertThat(request("GET",nativePath,"",other).body()).doesNotContain(id);
+        assertThat(request("GET",nativePath+"/"+id,"",other).statusCode()).isEqualTo(404);
+        String update=draft.strip().replaceFirst("\\{","{\"version\":0,").replace("PRIVATE","GROUP").replace("\"capacity\":1","\"capacity\":12");
+        assertThat(request("PUT",nativePath+"/"+id,update,other).statusCode()).isEqualTo(404);
+        assertThat(request("POST",nativePath+"/"+id+"/discard","{\"version\":0}",other).statusCode()).isEqualTo(404);
+        var saved=request("PUT",webPath+"/"+id,update,headers(ownerWeb));
+        assertThat(saved.statusCode()).isEqualTo(200);
+        assertThat(saved.body().replaceAll("\\s+","")).contains("\"classType\":\"GROUP\"","\"capacity\":12","\"version\":1");
+        assertThat(request("PUT",nativePath+"/"+id,update,owner).statusCode()).isEqualTo(409);
+        assertThat(request("POST",nativePath+"/"+id+"/discard","{\"version\":0}",owner).statusCode()).isEqualTo(409);
+        assertThat(request("POST",nativePath+"/"+id+"/publish","{}",owner).statusCode()).isIn(401,403);
+        assertThat(jdbc.queryForList("SELECT objective FROM course_learning_objectives WHERE course_id=? ORDER BY position",String.class,UUID.fromString(id)))
+                .containsExactly("Solve equations","Check solutions");
+
+        var disposable=request("POST",webPath,draft,headers(ownerWeb));
+        assertThat(disposable.statusCode()).isEqualTo(201);
+        String dispose=field(disposable.body(),"id");
+        assertThat(request("POST",nativePath+"/"+dispose+"/discard","{\"version\":0}",owner).statusCode()).isEqualTo(204);
+        assertThat(request("GET",nativePath+"/"+dispose,"",owner).statusCode()).isEqualTo(404);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM course_languages WHERE course_id=?",Long.class,UUID.fromString(dispose))).isZero();
+
+        // A granted role is not sufficient without an independently approved and activated profile.
+        UUID roleOnly=user("STUDENT");
+        jdbc.update("UPDATE users SET age_band='AGE_18_PLUS',age_declared_at=CURRENT_TIMESTAMP,eligibility_state='ELIGIBLE' WHERE id=?",roleOnly);
+        jdbc.update("INSERT INTO user_roles(user_id,role) VALUES (?,'TEACHER')",roleOnly);
+        assertThat(request("GET",nativePath,"",nativeLogin(roleOnly)).statusCode()).isEqualTo(403);
+        jdbc.update("UPDATE users SET eligibility_state='RESTRICTED' WHERE id=?",applicant);
+        assertThat(request("GET",nativePath+"/"+id,"",owner).statusCode()).isEqualTo(403);
+        Web revoker=admin();
+        assertThat(request("POST",ROOT+app+"/revoke",revoke(0,code(revoker)),headers(revoker)).statusCode()).isEqualTo(200);
+        assertThat(request("GET",nativePath+"/"+id,"",owner).statusCode()).isEqualTo(401);
+        assertThat(request("GET",webPath+"/"+id,"",headers(ownerWeb)).statusCode()).isEqualTo(401);
+        assertThat(request("POST",nativePath,draft,nativeLogin(applicant)).statusCode()).isEqualTo(403);
+        assertThat(jdbc.queryForMap("SELECT status,public_visible FROM courses WHERE id=?",UUID.fromString(id)))
+                .containsEntry("status","DRAFT").containsEntry("public_visible",false);
     }
 
     private record Web(UUID id, byte[] seed, String loginCode, String cookies, String csrfHeader, String csrf) {}
