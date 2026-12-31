@@ -12,3 +12,5 @@ See [private teacher course drafts](course-drafts.md) for Phase 3.2.
 - [Web course management integration](course-web.md)
 
 - [Native course management](course-native.md) — Phase 3.5 owner UI and opt-in.
+
+- [Protected course and teacher discovery](discovery.md) — Phase 4.1.

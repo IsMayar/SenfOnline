@@ -81,6 +81,8 @@ class SessionHttpTests {
         assertThat(request("GET","me/catalog/categories","","Authorization","Bearer "+access).statusCode()).isEqualTo(403);
         assertThat(request("GET","me/catalog/categories/languages/subjects","","Authorization","Bearer "+access).statusCode()).isEqualTo(403);
         assertThat(request("GET","me/courses","","Authorization","Bearer "+access).statusCode()).isIn(401,403);
+        assertThat(request("GET","me/discovery/courses","","Authorization","Bearer "+access).statusCode()).isEqualTo(403);
+        assertThat(request("GET","me/discovery/teachers","","Authorization","Bearer "+access).statusCode()).isEqualTo(403);
     }
 
     @Test

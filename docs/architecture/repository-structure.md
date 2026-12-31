@@ -75,7 +75,8 @@ SenfOnline/
 │       │   ├── catalog/     # Public catalog contracts
 │       │   │   └── internal/
 │       │   │       ├── taxonomy/
-│       │   │       └── course/   # Coupled draft, review and publication logic
+│       │   │       ├── course/   # Coupled draft, review and publication logic
+│       │   │       └── discovery/ # Protected discovery read model
 │       │   ├── identity/    # Public identity/authorization contracts
 │       │   │   └── internal/
 │       │   │       ├── audit/

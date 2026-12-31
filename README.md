@@ -1,6 +1,6 @@
 # SenfOnline
 
-Live education marketplace for Afghanistan and international students. This repository is the **Phase 3 development foundation**, including protected synthetic teacher onboarding and web/native course management; not the complete platform.
+Live education marketplace for Afghanistan and international students. This repository is the **Phase 4 development foundation**, including protected synthetic teacher onboarding and web/native course management and protected discovery APIs; not the complete platform.
 
 ## Workspace
 - `apps/web` — Next.js / React
