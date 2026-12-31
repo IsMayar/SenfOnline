@@ -52,6 +52,7 @@ class SecurityConfiguration {
             @Value("${senfonline.admin-accounts.enabled:false}") boolean adminAccountsEnabled,
             @Value("${senfonline.guardian-safety.enabled:false}") boolean guardianSafetyEnabled,
             @Value("${senfonline.guardian-review.enabled:false}") boolean guardianReviewEnabled,
+            @Value("${senfonline.teacher-applications.enabled:false}") boolean teacherApplicationsEnabled,
             ObjectProvider<JwtDecoder> decoder) throws Exception {
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         // Avoid servlet error dispatch replacing a CSRF/origin 403 with a bearer-auth 401.
@@ -60,6 +61,9 @@ class SecurityConfiguration {
             response.setContentType("application/problem+json");
             response.getWriter().write("{\"status\":403,\"title\":\"Forbidden\"}");
         }));
+        if (teacherApplicationsEnabled && !sessionsEnabled) {
+            throw new IllegalStateException("Teacher applications require session authentication");
+        }
         if (guardianReviewEnabled && (!guardianSafetyEnabled || !adminAccountsEnabled || !sessionsEnabled || !staffMfaEnabled)) {
             throw new IllegalStateException("Guardian review requires guardian safety and MFA-protected admin accounts");
         }
@@ -84,7 +88,8 @@ class SecurityConfiguration {
                     .ignoringRequestMatchers("/api/v1/me/password", "/api/v1/me/sessions/*", "/api/v1/me/profile",
                             "/api/v1/me/age-band", "/api/v1/me/guardian-pairing",
                             "/api/v1/me/guardian-claims", "/api/v1/me/guardian-links/*",
-                            "/api/v1/me/guardian-links/*/review"));
+                            "/api/v1/me/guardian-links/*/review", "/api/v1/me/teacher-application",
+                            "/api/v1/me/teacher-application/submit", "/api/v1/me/teacher-application/withdraw"));
             http.addFilterBefore(new WebOriginFilter(webOrigin, csrfRepository, csrfHandler), CsrfFilter.class);
             DefaultBearerTokenResolver bearer = new DefaultBearerTokenResolver();
             http.oauth2ResourceServer(oauth -> oauth.bearerTokenResolver(request -> {
@@ -121,6 +126,16 @@ class SecurityConfiguration {
                 auth.requestMatchers(HttpMethod.DELETE, "/api/v1/me/sessions/*",
                         "/api/v1/auth/web/me/sessions/*").authenticated();
             }
+            if (teacherApplicationsEnabled) {
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/me/teacher-application",
+                        "/api/v1/auth/web/me/teacher-application").authenticated();
+                auth.requestMatchers(HttpMethod.PUT, "/api/v1/me/teacher-application",
+                        "/api/v1/auth/web/me/teacher-application").authenticated();
+                auth.requestMatchers(HttpMethod.POST, "/api/v1/me/teacher-application",
+                        "/api/v1/auth/web/me/teacher-application", "/api/v1/me/teacher-application/submit",
+                        "/api/v1/auth/web/me/teacher-application/submit", "/api/v1/me/teacher-application/withdraw",
+                        "/api/v1/auth/web/me/teacher-application/withdraw").authenticated();
+            }
             if (guardianSafetyEnabled) {
                 auth.requestMatchers(HttpMethod.GET, "/api/v1/me/safety", "/api/v1/auth/web/me/safety",
                         "/api/v1/me/guardian-links", "/api/v1/auth/web/me/guardian-links").authenticated();
@@ -152,7 +167,8 @@ class SecurityConfiguration {
                 || path.startsWith(root + "/sessions/") || path.equals(root + "/safety")
                 || path.equals(root + "/age-band") || path.equals(root + "/guardian-pairing")
                 || path.equals(root + "/guardian-claims") || path.equals(root + "/guardian-links")
-                || path.startsWith(root + "/guardian-links/");
+                || path.startsWith(root + "/guardian-links/") || path.equals(root + "/teacher-application")
+                || path.equals(root + "/teacher-application/submit") || path.equals(root + "/teacher-application/withdraw");
     }
 
     private static boolean isGuardianReviewPath(String path) {
