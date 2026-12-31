@@ -1,4 +1,4 @@
-import { allowedPath, adminQueueQuery, bodyLimit, authCookies, exactHttpsOrigin, safeResponseCookie } from '@/server/auth/auth-proxy-policy';
+import { allowedPath, adminQueueQuery, bodyLimit, authCookies, exactHttpsOrigin, safeResponseCookie } from '../../../../server/auth/auth-proxy-policy.ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
