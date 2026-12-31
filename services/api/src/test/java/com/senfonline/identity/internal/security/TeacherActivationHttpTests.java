@@ -90,7 +90,12 @@ class TeacherActivationHttpTests {
         var csrf = request("GET", "auth/web/csrf", "");
         String csrfCookie = cookie(csrf, "__Host-senf-csrf");
         String token = field(csrf.body(), "token"), header = field(csrf.body(), "headerName");
-        // Use the preceding TOTP step for sign-in, reserving the current step for mutation.
+        // Reserve the current TOTP step for mutation. Avoid the final seconds of a
+        // window so password verification cannot push a previous-step code out of range.
+        if (seed != null) {
+            long remaining = 30_000 - Math.floorMod(System.currentTimeMillis(), 30_000);
+            if (remaining < 3_000) Thread.sleep(remaining + 100);
+        }
         String loginCode = seed == null ? null : StaffMfa.totp(seed, Instant.now().getEpochSecond() / 30 - 1);
         var login = request("POST", "auth/web/login", credentials(user, loginCode), "Origin", ORIGIN,
                 "Cookie", csrfCookie, header, token);
