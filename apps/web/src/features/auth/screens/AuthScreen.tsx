@@ -2,12 +2,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { auth, rememberEmail, rememberedEmail } from '../api/web-auth-client';
-import { errorMessage } from '../lib/auth-error';
+import { auth } from '@/lib/api/web-api-client';
+import { rememberEmail, rememberedEmail } from '../lib/remembered-email';
+import { errorMessage } from '@/lib/api/api-error-message';
 import { recoveryFlow } from '../lib/recovery-flow';
 import { PasswordField } from '../components/PasswordField';
 import { AuthShell } from '../components/AuthShell';
-import { usePreferences } from '@/features/preferences/preferences-store';
+import { usePreferences } from '@/features/preferences/state/preferences-store';
 
 export type Mode = 'sign-in'|'sign-up'|'verify-email'|'forgot-password'|'verify-recovery-token'|'reset-password';
 export function AuthScreen({mode}: {mode:Mode}) {

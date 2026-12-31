@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Label } from '@/components/ui/Label';
-import { usePreferences } from '@/features/preferences/PreferencesProvider';
+import { usePreferences } from '@/features/preferences/providers/PreferencesProvider';
 export function Screen({ children }: { children: ReactNode }) {
   const { colors, rtl, t } = usePreferences();
   return <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>

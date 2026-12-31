@@ -1,11 +1,12 @@
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'expo-router';
-import { auth, rememberEmail, rememberedEmail } from '../api/native-auth-client';
+import { auth } from '@/lib/api/native-api-client';
+import { rememberEmail, rememberedEmail } from '../lib/remembered-email';
 import { Button, Field, Label } from '@/components/ui';
 import { Screen } from '@/components/layout/Screen';
-import { errorMessage } from '../lib/auth-error';
+import { errorMessage } from '@/lib/api/api-error-message';
 import { recoveryFlow } from '../lib/recovery-flow';
-import { usePreferences } from '@/features/preferences/PreferencesProvider';
+import { usePreferences } from '@/features/preferences/providers/PreferencesProvider';
 
 type Flow = 'sign-in' | 'sign-up' | 'verify-email' | 'forgot-password' | 'verify-recovery-token' | 'reset-password';
 export function AuthScreen({ flow }: { flow: Flow }) {

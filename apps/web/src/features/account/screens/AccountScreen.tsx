@@ -3,12 +3,12 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { teacherCopy, teacherAdminCopy, courseCopy } from '@senfonline/i18n';
-import { auth, AuthError, type Account, type Profile, type Session } from '@/features/auth/api/web-auth-client';
+import { auth, WebApiError, type Account, type Profile, type Session } from '@/lib/api/web-api-client';
 import { BrandLogo } from '@/components/brand/BrandLogo';
-import { errorMessage } from '@/features/auth/lib/auth-error';
+import { errorMessage } from '@/lib/api/api-error-message';
 import { PasswordField } from '@/features/auth/components/PasswordField';
-import { PreferenceControls } from '@/features/preferences/components/PreferenceControls';
-import { updatePreferences, usePreferences } from '@/features/preferences/preferences-store';
+import { PreferencesControls } from '@/features/preferences/components/PreferencesControls';
+import { updatePreferences, usePreferences } from '@/features/preferences/state/preferences-store';
 
 export function AccountScreen({teacherEnabled=false,teacherAdminEnabled=false,coursesEnabled=false,courseAdminEnabled=false}: {teacherEnabled?:boolean;teacherAdminEnabled?:boolean;coursesEnabled?:boolean;courseAdminEnabled?:boolean}) {
   const router=useRouter();
@@ -30,7 +30,7 @@ export function AccountScreen({teacherEnabled=false,teacherAdminEnabled=false,co
         if(s.status==='fulfilled')setSessions(s.value.items);
       } catch(e) {
         if(cancelled)return;
-        if(e instanceof AuthError&&e.status===401)router.replace('/sign-in');
+        if(e instanceof WebApiError&&e.status===401)router.replace('/sign-in');
         else setFailed(true);
       }
     }
@@ -41,7 +41,7 @@ export function AccountScreen({teacherEnabled=false,teacherAdminEnabled=false,co
     if(busy)return;
     setBusy(true);setError('');setMessage('');
     try{await task();}catch(e){
-      if(e instanceof AuthError&&e.status===401){router.replace('/sign-in');return;}
+      if(e instanceof WebApiError&&e.status===401){router.replace('/sign-in');return;}
       setError(errorMessage(e,t));
     }finally{setBusy(false);}
   }
@@ -53,7 +53,7 @@ export function AccountScreen({teacherEnabled=false,teacherAdminEnabled=false,co
     void run(async()=>{const saved=await auth.updateProfile(next);setProfile(saved);updatePreferences({locale:saved.locale,theme:saved.theme});setMessage(t.saved);});
   }
   return <main className="account-shell">
-    <header className="site-header"><BrandLogo/><PreferenceControls/><button type="button" className="secondary" disabled={busy} onClick={()=>void run(async()=>{await auth.logout();router.replace('/sign-in');})}>{t.signOut}</button></header>
+    <header className="site-header"><BrandLogo/><PreferencesControls/><button type="button" className="secondary" disabled={busy} onClick={()=>void run(async()=>{await auth.logout();router.replace('/sign-in');})}>{t.signOut}</button></header>
     {!account?<section className="account-loading" role="status">{failed?<><p>{t.unavailable}</p><button className="secondary" onClick={()=>{setFailed(false);setAttempt(attempt+1);}}>{t.retry}</button></>:t.checking}</section>:
     <div className="account-content">
       <header><h1>{t.account}</h1><p>{account.displayName} · {t.pending}</p></header>

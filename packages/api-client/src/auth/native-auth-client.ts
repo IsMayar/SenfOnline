@@ -1,4 +1,4 @@
-import type { TeacherApplication, TeacherDraft, TeacherProfile } from '../teacher-types.ts';
+import type { TeacherApplication, TeacherDraft, TeacherProfile } from '../teacher/types.ts';
 import type { Account, Profile, Session } from './types.ts';
 export type { Account, Profile, Session } from './types.ts';
 export class NativeAuthError extends Error {

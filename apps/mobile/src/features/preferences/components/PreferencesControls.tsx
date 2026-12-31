@@ -1,7 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 import { supportedLocales } from '@senfonline/i18n';
 import { Label } from '@/components/ui/Label';
-import { usePreferences } from '../PreferencesProvider';
+import { usePreferences } from '../providers/PreferencesProvider';
 export function PreferencesControls() {
   const { t, locale, setLocale, mode, setMode, colors } = usePreferences();
   const languages = ['English', 'دری', 'پښتو', 'العربية'];

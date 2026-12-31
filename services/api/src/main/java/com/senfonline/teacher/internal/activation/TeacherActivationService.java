@@ -2,7 +2,7 @@ package com.senfonline.teacher.internal.activation;
 
 import com.senfonline.identity.AccountSessionAccess;
 import com.senfonline.identity.AccountStatus;
-import com.senfonline.identity.TeacherReviewAuthorization;
+import com.senfonline.identity.TeachingAdministrationAuthorization;
 import com.senfonline.teacher.TeacherApplicationPolicy;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -19,10 +19,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 class TeacherActivationService {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
-    private final TeacherReviewAuthorization staff;
+    private final TeachingAdministrationAuthorization staff;
     private final AccountSessionAccess identity;
 
-    TeacherActivationService(JdbcTemplate jdbc,TransactionTemplate tx,TeacherReviewAuthorization staff,AccountSessionAccess identity) {
+    TeacherActivationService(JdbcTemplate jdbc,TransactionTemplate tx,TeachingAdministrationAuthorization staff,AccountSessionAccess identity) {
         this.jdbc=jdbc; this.tx=tx; this.staff=staff; this.identity=identity;
     }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { allowedPath,adminQueueQuery,bodyLimit } from '../../src/server/auth/auth-proxy-policy.ts';
+import { allowedPath,validatedProxyQuery,bodyLimit } from '../../src/server/api/api-proxy-policy.ts';
 import { GET,POST,PUT } from '../../src/app/api/senf/[...path]/route.ts';
 const owner='auth/web/me/courses',admin='auth/web/admin/courses',catalog='auth/web/me/catalog/categories';
 const id='00000000-0000-0000-0000-000000000001',origin='https://staging.example.invalid';
@@ -23,14 +23,14 @@ test('course allowlist is separately enabled and rejects malformed paths and met
   assert.equal(bodyLimit(admin+'/'+id+'/decision','POST'),8192);
 });
 test('course query validation prevents unbounded pages, duplicates and arbitrary parameters',()=>{
-  assert.equal(adminQueueQuery(admin,'GET',new URLSearchParams('status=CHANGES_REQUESTED&limit=25&offset=50')),'?status=CHANGES_REQUESTED&limit=25&offset=50');
-  assert.equal(adminQueueQuery(catalog,'GET',new URLSearchParams('locale=ps-AF&limit=100')),'?locale=ps-AF&limit=100&offset=0');
-  assert.equal(adminQueueQuery(owner,'GET',new URLSearchParams('offset=25')),'?limit=25&offset=25');
-  for(const query of ['limit=101','offset=10001','limit=0','offset=-1','limit=1&limit=2','status=PUBLISHED'])assert.equal(adminQueueQuery(owner,'GET',new URLSearchParams(query)),null);
-  assert.equal(adminQueueQuery(catalog,'GET',new URLSearchParams('locale=fr')),null);
-  assert.equal(adminQueueQuery(admin,'GET',new URLSearchParams('status=DRAFT')),null);
-  assert.equal(adminQueueQuery(owner+'/'+id,'GET',new URLSearchParams('token=secret')),null);
-  assert.equal(adminQueueQuery(owner,'POST',new URLSearchParams('offset=25')),null);
+  assert.equal(validatedProxyQuery(admin,'GET',new URLSearchParams('status=CHANGES_REQUESTED&limit=25&offset=50')),'?status=CHANGES_REQUESTED&limit=25&offset=50');
+  assert.equal(validatedProxyQuery(catalog,'GET',new URLSearchParams('locale=ps-AF&limit=100')),'?locale=ps-AF&limit=100&offset=0');
+  assert.equal(validatedProxyQuery(owner,'GET',new URLSearchParams('offset=25')),'?limit=25&offset=25');
+  for(const query of ['limit=101','offset=10001','limit=0','offset=-1','limit=1&limit=2','status=PUBLISHED'])assert.equal(validatedProxyQuery(owner,'GET',new URLSearchParams(query)),null);
+  assert.equal(validatedProxyQuery(catalog,'GET',new URLSearchParams('locale=fr')),null);
+  assert.equal(validatedProxyQuery(admin,'GET',new URLSearchParams('status=DRAFT')),null);
+  assert.equal(validatedProxyQuery(owner+'/'+id,'GET',new URLSearchParams('token=secret')),null);
+  assert.equal(validatedProxyQuery(owner,'POST',new URLSearchParams('offset=25')),null);
 });
 test('live proxy respects opt-in, Origin and cookie-only credentials on course routes',async t=>{
   const config={SENF_WEB_AUTH_ENABLED:'true',SENF_WEB_TEACHER_ENABLED:'true',SENF_WEB_TEACHER_ADMIN_ENABLED:'true',SENF_WEB_COURSES_ENABLED:'true',SENF_WEB_ORIGIN:origin,SENF_API_ORIGIN:'http://localhost:8080'};

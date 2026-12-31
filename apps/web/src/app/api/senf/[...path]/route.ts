@@ -1,4 +1,4 @@
-import { allowedPath, adminQueueQuery, bodyLimit, authCookies, exactHttpsOrigin, safeResponseCookie } from '../../../../server/auth/auth-proxy-policy.ts';
+import { allowedPath, validatedProxyQuery, bodyLimit, authCookies, exactHttpsOrigin, safeResponseCookie } from '../../../../server/api/api-proxy-policy.ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,7 +11,7 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
   const path = (await params).path.join('/');
   if (!allowedPath(path, request.method, process.env.SENF_WEB_TEACHER_ENABLED === 'true', process.env.SENF_WEB_TEACHER_ADMIN_ENABLED === 'true', process.env.SENF_WEB_COURSES_ENABLED === 'true')) return fail(404, 'NOT_FOUND');
   if (process.env.SENF_WEB_AUTH_ENABLED !== 'true') return fail(503, 'AUTH_UNAVAILABLE');
-  const query = adminQueueQuery(path, request.method, new URL(request.url).searchParams);
+  const query = validatedProxyQuery(path, request.method, new URL(request.url).searchParams);
   if (query === null) return fail(400, 'INVALID_REQUEST');
   const origin = exactHttpsOrigin(process.env.SENF_WEB_ORIGIN);
   const upstream = process.env.SENF_API_ORIGIN;
