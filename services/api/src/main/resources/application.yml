@@ -55,3 +55,5 @@ senfonline:
     enabled: ${CATALOG_ENABLED:false}
   course-management:
     enabled: ${COURSE_MANAGEMENT_ENABLED:false}
+  course-review:
+    enabled: ${COURSE_REVIEW_ENABLED:false}

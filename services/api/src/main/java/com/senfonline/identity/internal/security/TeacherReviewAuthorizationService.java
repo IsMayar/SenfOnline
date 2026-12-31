@@ -31,6 +31,10 @@ class TeacherReviewAuthorizationService implements TeacherReviewAuthorization {
         return authorizedFactorFor(actor,session,"teacher:review");
     }
 
+    @Override public UUID authorizedCourseReviewFactor(UUID actor, UUID session) {
+        return authorizedFactorFor(actor,session,"course:review");
+    }
+
     @Override public UUID authorizedActivationFactor(UUID actor, UUID session) {
         return authorizedFactorFor(actor,session,"teacher:activate");
     }

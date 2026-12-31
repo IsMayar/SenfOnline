@@ -95,7 +95,7 @@ class CatalogSchemaTests {
         UUID id=course(profile(),"mathematics","algebra","PRIVATE",1);
         assertThatThrownBy(()->jdbc.update("UPDATE courses SET public_visible=true WHERE id=?",id)).isInstanceOf(DataIntegrityViolationException.class);
     }
-    @Test void disallowsPublicationStatus() {
+    @Test void disallowsPublicationWithoutReviewTimestamps() {
         UUID id=course(profile(),"mathematics","algebra","PRIVATE",1);
         assertThatThrownBy(()->jdbc.update("UPDATE courses SET status='PUBLISHED' WHERE id=?",id)).isInstanceOf(DataIntegrityViolationException.class);
     }

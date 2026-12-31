@@ -29,6 +29,14 @@ public class TeacherCourseAccess {
         if(!account.syntheticAccount() || !TeacherApplicationPolicy.isCandidate(AccountStatus.ACTIVE,true,
                 account.ageBand(),account.eligibility()) || !identity.hasCourseDraftPermission(user))
             return new Result(Access.FORBIDDEN,null);
+        UUID profile=lockApprovedProfile(user);
+        return profile==null?new Result(Access.FORBIDDEN,null):new Result(Access.AUTHORIZED,profile);
+    }
+
+    /** Caller must hold the owner account lock and validate current eligibility. */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public UUID lockApprovedProfile(UUID user) {
+        if(!identity.hasCourseDraftPermission(user))return null;
         // Lock order matches teacher activation/revocation: identity before profile.
         List<UUID> profiles=jdbc.query("""
                 SELECT p.id FROM teacher_profiles p
@@ -38,8 +46,7 @@ public class TeacherCourseAccess {
                     AND a.status='APPROVED' AND r.decision='APPROVED' AND r.submitted_version=a.version-1
                 FOR UPDATE OF p
                 """,(rs,row)->rs.getObject(1,UUID.class),user);
-        if(profiles.size()!=1) return new Result(Access.FORBIDDEN,null);
-        return new Result(Access.AUTHORIZED,profiles.getFirst());
+        return profiles.size()==1?profiles.getFirst():null;
     }
 
     public enum Access { AUTHORIZED, INVALID_SESSION, FORBIDDEN }

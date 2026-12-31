@@ -52,7 +52,7 @@ or deleting them. Taxonomy activity is revalidated on writes. Creation
 cannot assign publication, role, ownership or arbitrary status. V013 adds
 ordered objectives and the dedicated permission only.
 
-No published courses, admin course review, enrollment, class scheduling,
+With review disabled, only drafts are available. See [course review](course-review.md) for the gated Phase 3.3 lifecycle. No public published courses, enrollment, class scheduling,
 recording, prices or billing. Frontend proxy/native integration and screens
 are deferred to subsequent milestones. Owner discard is intentionally
 permanent only for draft records; later lifecycle states will need separate
