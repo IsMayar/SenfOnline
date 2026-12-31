@@ -280,7 +280,8 @@ class SecurityConfiguration {
             boolean webRoute = Set.of(WEB_ROUTES).contains(request.getServletPath())
                     || isAccountPath(request.getServletPath(), "/api/v1/auth/web/me")
                     || isAdminPath(request.getServletPath()) || isGuardianReviewPath(request.getServletPath())
-                    || isTeacherReviewPath(request.getServletPath()) || isTeacherActivationPath(request.getServletPath());
+                    || isTeacherReviewPath(request.getServletPath()) || isTeacherActivationPath(request.getServletPath())
+                    || isCourseReviewPath(request.getServletPath());
             // The resource-server config exempts bearer-token requests from its CSRF filter.
             // Our resolver also accepts the web access cookie, so enforce browser CSRF independently.
             if (mutation && webRoute) {

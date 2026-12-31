@@ -475,7 +475,10 @@ class TeacherActivationHttpTests {
         assertThat(request("POST",nativeCourse+"/discard","{\"version\":1}",owner).statusCode()).isEqualTo(409);
         assertThat(request("POST",adminCourse+"/decision",courseDecision(1,code(reviewer),"PUBLISHED","APPROVED_FOR_STAGING"),headers(reviewer)).statusCode()).isEqualTo(409);
         assertThat(request("POST",adminCourse+"/decision",courseDecision(1,reviewer.loginCode(),"CHANGES_REQUESTED","OBJECTIVES_UNCLEAR"),headers(reviewer)).statusCode()).isEqualTo(403);
-        var correction=request("POST",adminCourse+"/decision",courseDecision(1,code(reviewer),"CHANGES_REQUESTED","OBJECTIVES_UNCLEAR"),headers(reviewer));
+        String correctionBody=courseDecision(1,code(reviewer),"CHANGES_REQUESTED","OBJECTIVES_UNCLEAR");
+        assertThat(request("POST",adminCourse+"/decision",correctionBody,"Origin",ORIGIN,"Cookie",reviewer.cookies()).statusCode()).isEqualTo(403);
+        assertThat(request("POST",adminCourse+"/decision",correctionBody,"Origin","https://wrong.example.invalid","Cookie",reviewer.cookies(),reviewer.csrfHeader(),reviewer.csrf()).statusCode()).isEqualTo(403);
+        var correction=request("POST",adminCourse+"/decision",correctionBody,headers(reviewer));
         assertThat(correction.statusCode()).isEqualTo(200);
         assertThat(request("GET",nativeCourse,"",owner).body()).contains("CHANGES_REQUESTED","OBJECTIVES_UNCLEAR");
         assertThat(request("PUT",nativeCourse,update.replace("\"version\":1","\"version\":2"),owner).statusCode()).isEqualTo(200);
