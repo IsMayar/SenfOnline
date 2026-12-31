@@ -45,3 +45,5 @@ senfonline:
     enabled: ${GUARDIAN_SAFETY_ENABLED:false}
   guardian-review:
     enabled: ${GUARDIAN_REVIEW_ENABLED:false}
+  teacher-applications:
+    enabled: ${TEACHER_APPLICATIONS_ENABLED:false}

@@ -16,3 +16,11 @@
 
 Private application APIs, admin review APIs, teacher activation, public profile,
 web/mobile screens and production verification policy are subsequent increments.
+
+## 2.2 Private application API
+
+HTTP integration tests use synthetic eligible adult fixtures and real session login.
+They cover draft lifecycle, ownership, stale writes, incomplete submission, duplicate
+languages, terminal state, no role assignment, pending/minor/non-test account denial,
+and separate web cookie/CSRF/Origin checks. Keep TEACHER_APPLICATIONS_ENABLED=false
+outside isolated synthetic environments. No frontend or real onboarding in this step.
