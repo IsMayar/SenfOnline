@@ -58,6 +58,7 @@ class SecurityConfiguration {
             @Value("${senfonline.catalog.enabled:false}") boolean catalogEnabled,
             @Value("${senfonline.course-management.enabled:false}") boolean courseManagementEnabled,
             @Value("${senfonline.course-review.enabled:false}") boolean courseReviewEnabled,
+            @Value("${senfonline.discovery.enabled:false}") boolean discoveryEnabled,
             ObjectProvider<JwtDecoder> decoder) throws Exception {
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         // Avoid servlet error dispatch replacing a CSRF/origin 403 with a bearer-auth 401.
@@ -66,6 +67,9 @@ class SecurityConfiguration {
             response.setContentType("application/problem+json");
             response.getWriter().write("{\"status\":403,\"title\":\"Forbidden\"}");
         }));
+        if (discoveryEnabled && !courseReviewEnabled) {
+            throw new IllegalStateException("Discovery requires staged course review");
+        }
         if (courseReviewEnabled && (!courseManagementEnabled || !teacherReviewEnabled)) {
             throw new IllegalStateException("Course review requires course management and staff review");
         }
@@ -162,6 +166,12 @@ class SecurityConfiguration {
                         "/api/v1/auth/web/me/courses", "/api/v1/auth/web/me/courses/*/discard").authenticated();
                 auth.requestMatchers(HttpMethod.PUT, "/api/v1/me/courses/*", "/api/v1/auth/web/me/courses/*").authenticated();
             }
+            if (discoveryEnabled) {
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/me/discovery/courses", "/api/v1/me/discovery/courses/*",
+                        "/api/v1/me/discovery/teachers", "/api/v1/me/discovery/teachers/*",
+                        "/api/v1/auth/web/me/discovery/courses", "/api/v1/auth/web/me/discovery/courses/*",
+                        "/api/v1/auth/web/me/discovery/teachers", "/api/v1/auth/web/me/discovery/teachers/*").authenticated();
+            }
             if (catalogEnabled) {
                 auth.requestMatchers(HttpMethod.GET, "/api/v1/me/catalog/categories",
                         "/api/v1/me/catalog/categories/*/subjects", "/api/v1/auth/web/me/catalog/categories",
@@ -224,6 +234,7 @@ class SecurityConfiguration {
                 || path.equals(root + "/teacher-profile")
                 || path.equals(root + "/courses")
                 || path.matches(java.util.regex.Pattern.quote(root) + "/courses/[^/]+(/discard|/submit)?")
+                || path.matches(java.util.regex.Pattern.quote(root) + "/discovery/(courses|teachers)(/[^/]+)?")
                 || path.equals(root + "/catalog/categories")
                 || path.matches(java.util.regex.Pattern.quote(root) + "/catalog/categories/[^/]+/subjects");
     }

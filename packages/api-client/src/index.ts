@@ -9,3 +9,5 @@ export { courseStatuses, courseDecisionReasons, type CourseStatus, type CourseRe
   type CourseClassType, type CourseDraft, type CourseSummary, type CourseDetail, type CourseQueueItem,
   type CoursePage, type CatalogEntry, type CourseReason } from './course/types.ts';
 export { toCourseFields, parseCourseDraft, isCourseEditable, isCourseComplete, type CourseFields } from './course/course-form.ts';
+export type { DiscoveryFilter, TeacherDiscoveryFilter, DiscoveryPage, DiscoveryCourseCard, DiscoveryCourseDetail,
+  DiscoveryTeacherCard, DiscoveryTeacherDetail } from './discovery/types.ts';

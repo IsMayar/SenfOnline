@@ -33,6 +33,7 @@ import static org.mockito.Mockito.verify;
         "senfonline.catalog.enabled=true",
         "senfonline.course-management.enabled=true",
         "senfonline.course-review.enabled=true",
+        "senfonline.discovery.enabled=true",
         "senfonline.registration.from-email=sender@example.invalid",
         "senfonline.sessions.enabled=true",
         "senfonline.sessions.signing-key=Y2ktdGVzdC1vbmx5LXN5bnRoZXRpYy1rZXktbm90LXJlYWw=",
@@ -498,11 +499,62 @@ class TeacherAndCourseLifecycleHttpTests {
                 .containsEntry("status","PUBLISHED").containsEntry("version",6L).containsEntry("public_visible",false);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM course_review_events WHERE course_id=?",Long.class,UUID.fromString(id))).isEqualTo(3L);
 
+        // Discovery is a separate, authenticated projection of valid staged publications.
+        UUID learner=user("STUDENT");
+        String[] learnerAuth=nativeLogin(learner);
+        assertThat(request("GET","me/discovery/courses","",learnerAuth).statusCode()).isEqualTo(403);
+        jdbc.update("UPDATE users SET age_band='AGE_18_PLUS',age_declared_at=CURRENT_TIMESTAMP,eligibility_state='ELIGIBLE' WHERE id=?",learner);
+        Web learnerWeb=loginWeb(learner,null);
+        String discovery="me/discovery/courses", webDiscovery="auth/web/me/discovery/courses";
+        String teacherId=jdbc.queryForObject("SELECT teacher_profile_id FROM courses WHERE id=?",UUID.class,UUID.fromString(id)).toString();
+        assertThat(request("GET",discovery+"/"+id,"").statusCode()).isIn(401,403);
+        assertThat(request("GET",webDiscovery+"/"+id,"",learnerAuth).statusCode()).isIn(401,403);
+        assertThat(request("GET",discovery+"/"+id,"",headers(learnerWeb)).statusCode()).isIn(401,403);
+        var found=request("GET",discovery+"?teacherId="+teacherId+"&category=mathematics&subject=algebra&classType=GROUP&language=%D8%AF%D8%B1%DB%8C&locale=fa-AF&limit=1","",learnerAuth);
+        assertThat(found.statusCode()).isEqualTo(200);
+        assertThat(found.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
+        assertThat(found.body()).contains(id,teacherId,"Synthetic review course","ریاضی","stagingOnly","publicVisible")
+                .doesNotContain("email","reviewHistory","reviewerUserId","applicationId","qualificationsSummary");
+        var detail=request("GET",webDiscovery+"/"+id+"?locale=ar","",headers(learnerWeb));
+        assertThat(detail.statusCode()).isEqualTo(200);
+        assertThat(detail.body()).contains(id,"Solve equations","Live practice","الرياضيات").doesNotContain("reviewHistory","email");
+        assertThat(request("GET",discovery+"?teacherId="+teacherId+"&q=unmatched","",learnerAuth).body()).doesNotContain(id);
+        assertThat(request("GET",discovery+"?teacherId="+teacherId+"&language=Japanese","",learnerAuth).body()).doesNotContain(id);
+        assertThat(request("GET",discovery+"?teacherId="+teacherId+"&classType=PRIVATE","",learnerAuth).body()).doesNotContain(id);
+        assertThat(request("GET",discovery+"?teacherId="+teacherId+"&q=%25","",learnerAuth).body()).doesNotContain(id);
+        assertThat(request("GET",discovery+"?limit=51","",learnerAuth).statusCode()).isEqualTo(400);
+        assertThat(request("GET",discovery+"?subject=algebra","",learnerAuth).statusCode()).isEqualTo(400);
+        assertThat(request("GET",discovery+"?locale=invalid","",learnerAuth).statusCode()).isEqualTo(400);
+        assertThat(request("GET",discovery+"/bad-id","",learnerAuth).statusCode()).isEqualTo(400);
+        assertThat(request("POST",discovery,"{}",learnerAuth).statusCode()).isIn(401,403);
+        assertThat(request("GET","me/discovery/teachers?q=Synthetic%20review%20course","",learnerAuth).body()).contains(teacherId);
+        var teacherDetail=request("GET","me/discovery/teachers/"+teacherId,"",learnerAuth);
+        assertThat(teacherDetail.statusCode()).isEqualTo(200);
+        assertThat(teacherDetail.body()).contains(teacherId,"courseCount","biography").doesNotContain("applicationId","email","reviewId","qualificationsSummary");
+        assertThat(request("GET",discovery+"/"+field(empty.body(),"id"),"",learnerAuth).statusCode()).isEqualTo(404);
+        jdbc.update("UPDATE users SET eligibility_state='RESTRICTED' WHERE id=?",learner);
+        assertThat(request("GET",discovery,"",learnerAuth).statusCode()).isEqualTo(403);
+        jdbc.update("UPDATE users SET eligibility_state='ELIGIBLE' WHERE id=?",learner);
+        jdbc.update("UPDATE users SET email_normalized=? WHERE id=?",learner+"@example.com",learner);
+        assertThat(request("GET",discovery,"",learnerAuth).statusCode()).isEqualTo(403);
+        jdbc.update("UPDATE users SET email_normalized=? WHERE id=?",learner+"@example.invalid",learner);
+        jdbc.update("UPDATE users SET eligibility_state='RESTRICTED' WHERE id=?",applicant);
+        assertThat(request("GET",discovery+"/"+id,"",learnerAuth).statusCode()).isEqualTo(404);
+        assertThat(request("GET","me/discovery/teachers/"+teacherId,"",learnerAuth).statusCode()).isEqualTo(404);
+        jdbc.update("UPDATE users SET eligibility_state='ELIGIBLE' WHERE id=?",applicant);
+        jdbc.update("UPDATE education_subjects SET active=false WHERE category_code='mathematics' AND code='algebra'");
+        try {
+            assertThat(request("GET",discovery+"/"+id,"",learnerAuth).statusCode()).isEqualTo(404);
+        } finally {
+            jdbc.update("UPDATE education_subjects SET active=true WHERE category_code='mathematics' AND code='algebra'");
+        }
+
         String rejectedId=field(request("POST",nativePath,draft,owner).body(),"id");
         assertThat(request("POST",nativePath+"/"+rejectedId+"/submit","{\"version\":0}",owner).statusCode()).isEqualTo(200);
         Web rejecter=admin();
         assertThat(request("POST",adminPath+"/"+rejectedId+"/decision",courseDecision(1,code(rejecter),"REJECTED","CONTENT_UNSUITABLE"),headers(rejecter)).statusCode()).isEqualTo(200);
         assertThat(request("POST",nativePath+"/"+rejectedId+"/submit","{\"version\":2}",owner).statusCode()).isEqualTo(409);
+        assertThat(request("GET",discovery+"/"+rejectedId,"",learnerAuth).statusCode()).isEqualTo(404);
     }
 
     private static String courseDecision(long version,String code,String decision,String reason) {

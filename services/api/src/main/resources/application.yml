@@ -57,3 +57,5 @@ senfonline:
     enabled: ${COURSE_MANAGEMENT_ENABLED:false}
   course-review:
     enabled: ${COURSE_REVIEW_ENABLED:false}
+  discovery:
+    enabled: ${DISCOVERY_ENABLED:false}
