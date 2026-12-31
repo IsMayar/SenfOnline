@@ -70,3 +70,17 @@ publication or payment. The backend remains authoritative for all state and
 eligibility, including synthetic-account-only access. On stale versions, reload
 explicitly; no automatic mutation retry. Sign-in redirects to the existing account
 page, where the teacher application link is available.
+
+## Phase 2.7 — Protected native application
+
+iOS/Android use the existing owner bearer routes through the serialized
+NativeAuthClient; no new backend endpoint, schema, or dependency. Enable
+`EXPO_PUBLIC_SENF_NATIVE_TEACHER_ENABLED=true` in apps/mobile/.env.local only
+with the existing native auth flag and exact protected HTTPS origin.
+The account page links to the application screen; disabled routes never call the API.
+Draft validation is shared with web. A saved complete eligible draft can be
+submitted, active drafts/submissions withdrawn after confirmation, and decided
+applications and reasons read. Approval is not activation. The activated private
+profile is loaded independently, and only active staging-only unpublished profiles
+are displayed. Refresh the application after conflicts or failed mutations; writes
+are not retried automatically. No data or tokens persisted by this feature.

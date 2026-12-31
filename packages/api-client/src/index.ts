@@ -3,3 +3,4 @@ export { NativeAuthClient, NativeAuthError, type Account, type Profile, type Ses
 export { RecoveryTokenState } from './auth/recovery-token-state.ts';
 export type { TeacherApplicationStatus, TeacherDraft, TeacherApplication, TeacherProfile } from './teacher-types.ts';
 export type { TeacherReviewStatus, TeacherReviewQueueItem, TeacherReviewQueue, TeacherReviewDetail, TeacherActivation } from './teacher-types.ts';
+export { complete, parseDraft, toFields, type DraftFields } from './teacher/draft.ts';
