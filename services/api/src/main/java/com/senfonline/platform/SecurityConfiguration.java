@@ -55,6 +55,7 @@ class SecurityConfiguration {
             @Value("${senfonline.teacher-applications.enabled:false}") boolean teacherApplicationsEnabled,
             @Value("${senfonline.teacher-review.enabled:false}") boolean teacherReviewEnabled,
             @Value("${senfonline.teacher-activation.enabled:false}") boolean teacherActivationEnabled,
+            @Value("${senfonline.catalog.enabled:false}") boolean catalogEnabled,
             ObjectProvider<JwtDecoder> decoder) throws Exception {
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         // Avoid servlet error dispatch replacing a CSRF/origin 403 with a bearer-auth 401.
@@ -63,6 +64,9 @@ class SecurityConfiguration {
             response.setContentType("application/problem+json");
             response.getWriter().write("{\"status\":403,\"title\":\"Forbidden\"}");
         }));
+        if (catalogEnabled && !sessionsEnabled) {
+            throw new IllegalStateException("Protected catalog requires session authentication");
+        }
         if (teacherActivationEnabled && !teacherReviewEnabled) {
             throw new IllegalStateException("Teacher activation requires the MFA-protected teacher review workflow");
         }
@@ -136,6 +140,11 @@ class SecurityConfiguration {
                 auth.requestMatchers(HttpMethod.DELETE, "/api/v1/me/sessions/*",
                         "/api/v1/auth/web/me/sessions/*").authenticated();
             }
+            if (catalogEnabled) {
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/me/catalog/categories",
+                        "/api/v1/me/catalog/categories/*/subjects", "/api/v1/auth/web/me/catalog/categories",
+                        "/api/v1/auth/web/me/catalog/categories/*/subjects").authenticated();
+            }
             if (teacherApplicationsEnabled) {
                 auth.requestMatchers(HttpMethod.GET, "/api/v1/me/teacher-application",
                         "/api/v1/auth/web/me/teacher-application").authenticated();
@@ -190,7 +199,9 @@ class SecurityConfiguration {
                 || path.equals(root + "/guardian-claims") || path.equals(root + "/guardian-links")
                 || path.startsWith(root + "/guardian-links/") || path.equals(root + "/teacher-application")
                 || path.equals(root + "/teacher-application/submit") || path.equals(root + "/teacher-application/withdraw")
-                || path.equals(root + "/teacher-profile");
+                || path.equals(root + "/teacher-profile")
+                || path.equals(root + "/catalog/categories")
+                || path.matches(java.util.regex.Pattern.quote(root) + "/catalog/categories/[^/]+/subjects");
     }
 
     private static boolean isTeacherActivationPath(String path) {
