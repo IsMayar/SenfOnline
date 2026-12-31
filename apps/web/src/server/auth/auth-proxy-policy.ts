@@ -1,5 +1,5 @@
 // Only these browser-safe identity and private teacher endpoints can be forwarded.
-// Never proxy native token endpoints, arbitrary URLs, or admin/guardian workflows.
+// Never proxy native credentials, arbitrary URLs or unrelated admin/guardian workflows.
 const endpoints: Record<string, readonly string[]> = {
   'auth/web/csrf': ['GET'],
   'auth/web/me': ['GET'],
@@ -22,7 +22,17 @@ const teacherEndpoints: Record<string, readonly string[]> = {
   'auth/web/me/teacher-application/withdraw': ['POST'],
   'auth/web/me/teacher-profile': ['GET'],
 };
-export function allowedPath(path: string, method: string, teacherEnabled = false): boolean {
+const queuePath = 'auth/web/admin/teacher-applications';
+const uuid = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
+const reviewDetail = new RegExp('^'+queuePath+'/'+uuid+'$');
+const reviewDecision = new RegExp('^'+queuePath+'/'+uuid+'/decision$');
+const activationDetail = new RegExp('^auth/web/admin/teacher-activations/'+uuid+'$');
+const activationMutation = new RegExp('^auth/web/admin/teacher-activations/'+uuid+'/(activate|revoke)$');
+export function allowedPath(path: string, method: string, teacherEnabled = false, adminEnabled = false): boolean {
+  if (teacherEnabled && adminEnabled) {
+    if (method==='GET' && (path===queuePath||reviewDetail.test(path)||activationDetail.test(path))) return true;
+    if (method==='POST' && (reviewDecision.test(path)||activationMutation.test(path))) return true;
+  }
   if (teacherEnabled && Object.hasOwn(teacherEndpoints, path)) return teacherEndpoints[path]!.includes(method);
   return Object.hasOwn(endpoints, path) && endpoints[path]!.includes(method)
     || method === 'DELETE' && /^auth\/web\/me\/sessions\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(path);
@@ -49,4 +59,16 @@ export function exactHttpsOrigin(value: string | undefined): string | null {
 // Application text may use multibyte scripts and JSON escapes; keep all other auth requests at 8 KiB.
 export function bodyLimit(path: string, method: string): number {
   return path === 'auth/web/me/teacher-application' && method === 'PUT' ? 65536 : 8192;
+}
+
+// Only the review queue accepts query parameters; validate and reconstruct them.
+export function adminQueueQuery(path: string, method: string, params: URLSearchParams): string | null {
+  if (!path.startsWith('auth/web/admin/')) return '';
+  if (path!==queuePath||method!=='GET') return params.size===0?'':null;
+  const allowed=new Set(['status','limit','offset']);
+  for(const key of params.keys()) if(!allowed.has(key)||params.getAll(key).length!==1)return null;
+  const status=params.get('status')??'SUBMITTED',limit=params.get('limit')??'25',offset=params.get('offset')??'0';
+  if(!['SUBMITTED','APPROVED','REJECTED'].includes(status)||!/^\d{1,3}$/.test(limit)||Number(limit)<1||Number(limit)>100
+    ||!/^\d{1,5}$/.test(offset)||Number(offset)>10000)return null;
+  return '?'+new URLSearchParams({status,limit:String(Number(limit)),offset:String(Number(offset))}).toString();
 }

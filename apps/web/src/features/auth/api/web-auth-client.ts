@@ -70,7 +70,7 @@ export const auth = {
   forgot: (email: string) => api('auth/password/forgot', 'POST', { email }),
   verifyResetToken: (token: string) => api<void>('auth/password/verify-reset-token', 'POST', { token }),
   reset: (token: string, newPassword: string) => api('auth/password/reset', 'POST', { token, newPassword }),
-  login: (email: string, password: string) => serialized(() => api('auth/web/login', 'POST', { email, password }, true)),
+  login: (email: string, password: string, mfaCode?: string) => serialized(() => api('auth/web/login', 'POST', { email, password, ...(mfaCode ? {mfaCode} : {}) }, true)),
   logout: () => serialized(() => api('auth/web/logout', 'POST', {}, true)),
   getAccount,
   profile: () => api<Profile>('auth/web/me/profile'),

@@ -174,6 +174,11 @@ class TeacherReviewHttpTests {
         var approved=request("POST",path,decision(1,fresh,"APPROVED","QUALIFICATIONS_ACCEPTED"),headers(admin));
         assertThat(approved.statusCode()).isEqualTo(200);
         assertThat(approved.body()).contains("APPROVED","QUALIFICATIONS_ACCEPTED");
+        var approvedQueue=request("GET",ROOT+"?status=APPROVED","",headers(admin));
+        assertThat(approvedQueue.statusCode()).isEqualTo(200);
+        assertThat(approvedQueue.body()).contains(id.toString(),"APPROVED");
+        assertThat(request("GET",ROOT+"?status=SUBMITTED","",headers(admin)).body()).doesNotContain(id.toString());
+        assertThat(request("GET",ROOT+"?status=DRAFT","",headers(admin)).statusCode()).isEqualTo(400);
         assertThat(jdbc.queryForObject("SELECT reviewer_user_id FROM teacher_application_reviews WHERE application_id=?",UUID.class,id)).isEqualTo(admin.id());
         assertThat(jdbc.queryForList("SELECT role FROM user_roles WHERE user_id=?",String.class,applicant)).containsExactly("STUDENT");
         assertThat(jdbc.queryForList("SELECT event_type FROM security_audit_events WHERE user_id=?",String.class,admin.id()))
@@ -197,6 +202,9 @@ class TeacherReviewHttpTests {
         var rejected=request("POST",path,decision(1,code(admin),"REJECTED","INELIGIBLE"),headers(admin));
         assertThat(rejected.statusCode()).isEqualTo(200);
         assertThat(rejected.body()).contains("REJECTED","INELIGIBLE");
+        var rejectedQueue=request("GET",ROOT+"?status=REJECTED","",headers(admin));
+        assertThat(rejectedQueue.statusCode()).isEqualTo(200);
+        assertThat(rejectedQueue.body()).contains(id.toString(),"REJECTED");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM teacher_application_reviews WHERE application_id=?",Long.class,id)).isEqualTo(1L);
     }
     private record Web(UUID id, byte[] seed, String loginCode, String cookies, String csrfHeader, String csrf) {}

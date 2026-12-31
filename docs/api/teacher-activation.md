@@ -38,3 +38,8 @@ directory, teaching/course permissions, enrollment, or payment functionality.
 An account suspension or eligibility loss denies private access at request time;
 an admin can revoke even when eligibility is lost. Role changes invalidate all
 existing teacher sessions, so sign in again after activation/revocation.
+
+Phase 2.6 exposes activation and revocation through the separately enabled
+web administrator detail screen. Review approval never activates a profile.
+Each mutation requires a new MFA code and version; disabled activation reads
+do not prevent reviewing submissions.
