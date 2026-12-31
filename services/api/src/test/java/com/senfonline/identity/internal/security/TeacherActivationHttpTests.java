@@ -30,6 +30,7 @@ import static org.mockito.Mockito.verify;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "senfonline.registration.enabled=true",
+        "senfonline.catalog.enabled=true",
         "senfonline.registration.from-email=sender@example.invalid",
         "senfonline.sessions.enabled=true",
         "senfonline.sessions.signing-key=Y2ktdGVzdC1vbmx5LXN5bnRoZXRpYy1rZXktbm90LXJlYWw=",
@@ -314,6 +315,42 @@ class TeacherActivationHttpTests {
         assertThat(request("GET","me/teacher-profile","",revokedOwner).statusCode()).isEqualTo(403);
         assertThat(request("GET",nativePath,"",revokedOwner).body()).contains("APPROVED");
         assertThat(jdbc.queryForList("SELECT role FROM user_roles WHERE user_id=?",String.class,applicant)).containsExactly("STUDENT");
+    }
+
+    @Test
+    void protectedCatalogProvidesLocalizedTaxonomyOnly() throws Exception {
+        UUID owner=user("STUDENT");
+        var nativeLogin=request("POST","auth/login",credentials(owner,null));
+        assertThat(nativeLogin.statusCode()).isEqualTo(200);
+        String[] nativeAuth={"Authorization","Bearer "+field(nativeLogin.body(),"accessToken")};
+        Web web=loginWeb(owner,null);
+        String nativePath="me/catalog/categories", webPath="auth/web/me/catalog/categories";
+        assertThat(request("GET",nativePath,"").statusCode()).isEqualTo(401);
+        assertThat(request("GET",webPath,"",nativeAuth).statusCode()).isEqualTo(401);
+        assertThat(request("GET",nativePath,"",headers(web)).statusCode()).isEqualTo(401);
+        var categories=request("GET",nativePath+"?locale=fa-AF&limit=100","",nativeAuth);
+        assertThat(categories.statusCode()).isEqualTo(200);
+        assertThat(categories.headers().firstValue("Cache-Control")).hasValue("no-store");
+        assertThat(categories.body()).contains("ریاضیات","زبان‌ها","mathematics");
+        var webSubject=request("GET",webPath+"/languages/subjects?locale=ps-AF","",headers(web));
+        var nativeSubject=request("GET",nativePath+"/languages/subjects?locale=ps-AF","",nativeAuth);
+        assertThat(webSubject.statusCode()).isEqualTo(200);
+        assertThat(nativeSubject.body()).isEqualTo(webSubject.body()).contains("پښتو","pashto");
+        var paged=request("GET",nativePath+"?limit=1","",nativeAuth);
+        assertThat(paged.body().replaceAll("\\s+","")).contains("\"nextOffset\":1");
+        assertThat(request("GET",nativePath+"?locale=ja","",nativeAuth).statusCode()).isEqualTo(400);
+        assertThat(request("GET",nativePath+"?limit=101","",nativeAuth).statusCode()).isEqualTo(400);
+        assertThat(request("GET",nativePath+"?offset=-1","",nativeAuth).statusCode()).isEqualTo(400);
+        assertThat(request("GET",nativePath+"/does-not-exist/subjects","",nativeAuth).statusCode()).isEqualTo(404);
+        assertThat(request("POST",nativePath,"{}",nativeAuth).statusCode()).isEqualTo(403);
+        assertThat(request("GET","catalog/categories","",nativeAuth).statusCode()).isIn(401,403);
+        assertThat(request("GET","me/courses","",nativeAuth).statusCode()).isIn(401,403);
+        UUID real=user("STUDENT");
+        String realEmail=real+"@example.com";
+        jdbc.update("UPDATE users SET email_normalized=? WHERE id=?",realEmail,real);
+        var realLogin=request("POST","auth/login",credentials(real,null).replace("@example.invalid","@example.com"));
+        assertThat(realLogin.statusCode()).isEqualTo(200);
+        assertThat(request("GET",nativePath,"","Authorization","Bearer "+field(realLogin.body(),"accessToken")).statusCode()).isEqualTo(403);
     }
 
     private record Web(UUID id, byte[] seed, String loginCode, String cookies, String csrfHeader, String csrf) {}

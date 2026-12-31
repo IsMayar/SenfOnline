@@ -73,6 +73,17 @@ class SessionHttpTests {
     }
 
     @Test
+    void catalogAndCourseRoutesAreDeniedByDefault() throws Exception {
+        String email=createUser(true);
+        var login=request("POST","auth/login",loginBody(email,PASSWORD));
+        assertThat(login.statusCode()).isEqualTo(200);
+        String access=field(login.body(),"accessToken");
+        assertThat(request("GET","me/catalog/categories","","Authorization","Bearer "+access).statusCode()).isEqualTo(403);
+        assertThat(request("GET","me/catalog/categories/languages/subjects","","Authorization","Bearer "+access).statusCode()).isEqualTo(403);
+        assertThat(request("GET","me/courses","","Authorization","Bearer "+access).statusCode()).isIn(401,403);
+    }
+
+    @Test
     void staffFailsClosedWhenMfaIsDisabled() throws Exception {
         String email = createUser(true);
         UUID id = jdbc.queryForObject("SELECT id FROM users WHERE email_normalized = ?", UUID.class, email);

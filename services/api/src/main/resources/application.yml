@@ -51,3 +51,5 @@ senfonline:
     enabled: ${TEACHER_REVIEW_ENABLED:false}
   teacher-activation:
     enabled: ${TEACHER_ACTIVATION_ENABLED:false}
+  catalog:
+    enabled: ${CATALOG_ENABLED:false}
