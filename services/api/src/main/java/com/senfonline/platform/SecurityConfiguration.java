@@ -234,6 +234,7 @@ class SecurityConfiguration {
                 || path.equals(root + "/teacher-profile")
                 || path.equals(root + "/courses")
                 || path.matches(java.util.regex.Pattern.quote(root) + "/courses/[^/]+(/discard|/submit)?")
+                || path.matches(java.util.regex.Pattern.quote(root) + "/discovery/(courses|teachers)(/[^/]+)?")
                 || path.equals(root + "/catalog/categories")
                 || path.matches(java.util.regex.Pattern.quote(root) + "/catalog/categories/[^/]+/subjects");
     }
