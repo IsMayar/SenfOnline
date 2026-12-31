@@ -31,3 +31,12 @@ CI HTTP tests cover the MFA-bound administrator queue and detail, denied learner
 and non-admin staff, synthetic-only discovery, self-review, draft exclusion,
 CSRF/origin, consumed code rejection, stale versions, approval and rejection,
 ineligible candidate denial, review records and role non-escalation.
+
+## 2.4 Synthetic teacher activation and private profiles
+
+Tests exercise approval without role grant, independent admin activation with
+fresh MFA, stale versions, CSRF, session invalidation, private profile ownership,
+role-alone denial, eligibility loss and revocation. Real activation/publication
+and teaching capability remain blocked; profile reading is the sole new teacher
+permission. V011 adds profile/review foreign keys, activation permission and audit
+events. No frontend proxy/UI in this step.
