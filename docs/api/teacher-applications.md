@@ -49,3 +49,24 @@ Problems: 400 invalid/incomplete, 401 invalid session, 403 unavailable/synthetic
 404 not found, 409 conflicts, 429 mutation throttle. Mutations are limited to 60 per
 account and 300 per observed source per ten-minute fixed window; current account/session
 rechecked inside the transaction. No public or admin routes added.
+
+## Phase 2.5 — Protected web application
+
+Next.js now exposes only the exact applicant routes through its existing same-origin
+cookie/CSRF proxy, gated by server-side SENF_WEB_TEACHER_ENABLED=true and
+SENF_WEB_AUTH_ENABLED=true. Admin routes remain blocked. Set these flags in
+apps/web/.env.local only in protected synthetic testing; backend requires
+TEACHER_APPLICATIONS_ENABLED=true. Private profile access additionally requires
+the backend teacher review/activation flags and an activated synthetic fixture.
+The existing 8 KiB proxy limit remains for auth; only the teacher draft PUT
+allows 64 KiB for bounded multilingual JSON.
+
+Pages: /become-a-teacher and /account/teacher-application. Both return 404 with
+the web flags off. Signed-in applicants can save incomplete drafts, submit only
+a complete saved revision, view review outcome, withdraw with confirmation, and
+view their private activated read-only profile when authorized. No persistent
+browser storage of application data, no arbitrary user IDs, no upload, public
+publication or payment. The backend remains authoritative for all state and
+eligibility, including synthetic-account-only access. On stale versions, reload
+explicitly; no automatic mutation retry. Sign-in redirects to the existing account
+page, where the teacher application link is available.

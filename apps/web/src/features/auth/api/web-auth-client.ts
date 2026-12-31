@@ -3,9 +3,9 @@ import type { Locale } from '@senfonline/i18n';
 import type { Account, Profile, Session } from '@senfonline/api-client';
 export type { Account, Profile, Session } from '@senfonline/api-client';
 export class AuthError extends Error {
-  constructor(public readonly status: number) { super('Authentication request failed'); }
+  constructor(public readonly status: number, public readonly code?: string) { super('Authentication request failed'); }
 }
-async function api<T>(path: string, method = 'GET', body?: unknown, csrf = false): Promise<T> {
+export async function api<T>(path: string, method = 'GET', body?: unknown, csrf = false): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (csrf) {
@@ -20,7 +20,14 @@ async function api<T>(path: string, method = 'GET', body?: unknown, csrf = false
       credentials: 'same-origin', cache: 'no-store',
     });
   } catch { throw new AuthError(503); }
-  if (!response.ok) throw new AuthError(response.status);
+  if (!response.ok) {
+    let code: string | undefined;
+    try {
+      const problem = await response.json() as { code?: unknown };
+      if (typeof problem?.code === 'string' && /^[A-Z_]{1,64}$/.test(problem.code)) code = problem.code;
+    } catch { /* generic error; never expose upstream messages */ }
+    throw new AuthError(response.status, code);
+  }
   return response.status === 204 ? undefined as T : await response.json() as T;
 }
 
