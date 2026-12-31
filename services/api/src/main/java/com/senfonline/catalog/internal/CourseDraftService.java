@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -22,9 +23,11 @@ class CourseDraftService {
     private final TransactionTemplate tx;
     private final TeacherCourseAccess teachers;
     private final AccountSessionAccess identity;
+    private final boolean reviewEnabled;
 
-    CourseDraftService(JdbcTemplate jdbc,TransactionTemplate tx,TeacherCourseAccess teachers,AccountSessionAccess identity) {
-        this.jdbc=jdbc;this.tx=tx;this.teachers=teachers;this.identity=identity;
+    CourseDraftService(JdbcTemplate jdbc,TransactionTemplate tx,TeacherCourseAccess teachers,AccountSessionAccess identity,
+                       @Value("${senfonline.course-review.enabled:false}") boolean reviewEnabled) {
+        this.jdbc=jdbc;this.tx=tx;this.teachers=teachers;this.identity=identity;this.reviewEnabled=reviewEnabled;
     }
 
     Page list(UUID user,UUID session,int limit,int offset) {
@@ -33,11 +36,11 @@ class CourseDraftService {
             UUID profile=authorize(user,session);
             List<Summary> rows=jdbc.query("""
                     SELECT id,title,category_code,subject_code,class_type,capacity,status,version,updated_at
-                    FROM courses WHERE teacher_profile_id=? AND status='DRAFT' AND synthetic_only AND NOT public_visible
+                    FROM courses WHERE teacher_profile_id=? AND (status='DRAFT' OR ?) AND synthetic_only AND NOT public_visible
                     ORDER BY updated_at DESC,id LIMIT ? OFFSET ?
                     """,(rs,row)->new Summary(rs.getObject("id",UUID.class),rs.getString("title"),rs.getString("category_code"),
                     rs.getString("subject_code"),CourseClassType.valueOf(rs.getString("class_type")),rs.getInt("capacity"),
-                    rs.getString("status"),rs.getLong("version"),rs.getObject("updated_at",OffsetDateTime.class)),profile,limit+1,offset);
+                    rs.getString("status"),rs.getLong("version"),rs.getObject("updated_at",OffsetDateTime.class)),profile,reviewEnabled,limit+1,offset);
             return new Page(List.copyOf(rows.subList(0,Math.min(limit,rows.size()))),
                     rows.size()>limit&&offset+limit<=10000?offset+limit:null);
         });
@@ -71,11 +74,13 @@ class CourseDraftService {
             UUID profile=authorize(user,session);
             Detail current=detail(profile,id);
             if(current.version()!=version)throw stale();
+            if(!current.status().equals("DRAFT")&&!current.status().equals("CHANGES_REQUESTED"))
+                throw fail(HttpStatus.CONFLICT,"COURSE_NOT_EDITABLE");
             requireActiveTaxonomy(input);
             int updated=jdbc.update("""
                     UPDATE courses SET category_code=?,subject_code=?,title=?,description=?,class_type=?,capacity=?,
                         updated_at=CURRENT_TIMESTAMP,version=version+1
-                    WHERE id=? AND teacher_profile_id=? AND version=? AND status='DRAFT' AND synthetic_only AND NOT public_visible
+                    WHERE id=? AND teacher_profile_id=? AND version=? AND status IN ('DRAFT','CHANGES_REQUESTED') AND synthetic_only AND NOT public_visible
                     """,input.categoryCode(),input.subjectCode(),input.title(),input.description(),input.classType().name(),input.capacity(),id,profile,version);
             if(updated!=1)throw stale();
             replaceLists(id,input);
@@ -88,7 +93,9 @@ class CourseDraftService {
         if(version<0)throw invalid();
         tx.executeWithoutResult(status->{
             UUID profile=authorize(user,session);
-            if(detail(profile,id).version()!=version)throw stale();
+            Detail current=detail(profile,id);
+            if(current.version()!=version)throw stale();
+            if(!current.status().equals("DRAFT"))throw fail(HttpStatus.CONFLICT,"COURSE_NOT_DISCARDABLE");
             int deleted=jdbc.update("""
                     DELETE FROM courses WHERE id=? AND teacher_profile_id=? AND version=?
                         AND status='DRAFT' AND synthetic_only AND NOT public_visible
@@ -97,7 +104,7 @@ class CourseDraftService {
         });
     }
 
-    private UUID authorize(UUID user,UUID session) {
+    UUID authorize(UUID user,UUID session) {
         var access=teachers.lockCourseTeacher(user,session);
         if(access.access()==TeacherCourseAccess.Access.INVALID_SESSION)throw fail(HttpStatus.UNAUTHORIZED,"INVALID_SESSION");
         if(access.access()!=TeacherCourseAccess.Access.AUTHORIZED)throw fail(HttpStatus.FORBIDDEN,"COURSE_MANAGEMENT_NOT_AVAILABLE");
@@ -108,29 +115,36 @@ class CourseDraftService {
         if(!identity.allowMutation("course-draft",user,source,60,300))throw fail(HttpStatus.TOO_MANY_REQUESTS,"RATE_LIMITED");
     }
 
-    private void requireActiveTaxonomy(Input input) {
+    void requireActiveTaxonomy(Input input) {
+        requireActiveTaxonomy(input.categoryCode(),input.subjectCode());
+    }
+
+    void requireActiveTaxonomy(String category,String subject) {
         // Share locks prevent a concurrent taxonomy edit from invalidating the selection.
         var rows=jdbc.query("""
                 SELECT s.code FROM education_categories c JOIN education_subjects s ON s.category_code=c.code
                 WHERE c.code=? AND s.code=? AND c.active AND s.active FOR SHARE OF c,s
-                """,(rs,row)->rs.getString(1),input.categoryCode(),input.subjectCode());
+                """,(rs,row)->rs.getString(1),category,subject);
         if(rows.isEmpty())throw fail(HttpStatus.BAD_REQUEST,"INVALID_COURSE_SUBJECT");
     }
 
-    private Detail detail(UUID profile,UUID id) {
+    Detail detail(UUID profile,UUID id) {
         List<Detail> rows=jdbc.query("""
-                SELECT id,title,description,category_code,subject_code,class_type,capacity,status,version,created_at,updated_at
-                FROM courses WHERE id=? AND teacher_profile_id=? AND status='DRAFT' AND synthetic_only AND NOT public_visible
+                SELECT id,title,description,category_code,subject_code,class_type,capacity,status,version,created_at,updated_at,submitted_at,published_at
+                FROM courses WHERE id=? AND teacher_profile_id=? AND (status='DRAFT' OR ?) AND synthetic_only AND NOT public_visible
                 """,(rs,row)->new Detail(rs.getObject("id",UUID.class),rs.getString("title"),rs.getString("description"),
                 rs.getString("category_code"),rs.getString("subject_code"),CourseClassType.valueOf(rs.getString("class_type")),
                 rs.getInt("capacity"),rs.getString("status"),rs.getLong("version"),List.of(),List.of(),
-                rs.getObject("created_at",OffsetDateTime.class),rs.getObject("updated_at",OffsetDateTime.class),true,false),id,profile);
+                rs.getObject("created_at",OffsetDateTime.class),rs.getObject("updated_at",OffsetDateTime.class),true,false,rs.getObject("submitted_at",OffsetDateTime.class),
+                rs.getObject("published_at",OffsetDateTime.class),List.of()),id,profile,reviewEnabled);
         if(rows.isEmpty())throw fail(HttpStatus.NOT_FOUND,"COURSE_NOT_FOUND");
         var r=rows.getFirst();
         return new Detail(r.id(),r.title(),r.description(),r.categoryCode(),r.subjectCode(),r.classType(),r.capacity(),r.status(),r.version(),
                 jdbc.queryForList("SELECT language FROM course_languages WHERE course_id=? ORDER BY language",String.class,id),
                 jdbc.queryForList("SELECT objective FROM course_learning_objectives WHERE course_id=? ORDER BY position",String.class,id),
-                r.createdAt(),r.updatedAt(),true,false);
+                r.createdAt(),r.updatedAt(),true,false,r.submittedAt(),r.publishedAt(),reviewEnabled?jdbc.query("""
+                SELECT reviewed_version,decision,reason_code,decided_at FROM course_review_events WHERE course_id=? ORDER BY reviewed_version DESC LIMIT 100
+                """,(rs,row)->new ReviewEvent(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getObject(4,OffsetDateTime.class)),id):List.of());
     }
 
     private void replaceLists(UUID id,Input input) {
@@ -180,14 +194,16 @@ class CourseDraftService {
     record Page(List<Summary> items,Integer nextOffset) {}
     record Detail(UUID id,String title,String description,String categoryCode,String subjectCode,CourseClassType classType,int capacity,
                   String status,long version,List<String> languages,List<String> learningObjectives,OffsetDateTime createdAt,
-                  OffsetDateTime updatedAt,boolean stagingOnly,boolean publicVisible) {
+                  OffsetDateTime updatedAt,boolean stagingOnly,boolean publicVisible,OffsetDateTime submittedAt,OffsetDateTime publishedAt,
+                  List<ReviewEvent> reviewHistory) {
         @Override public String toString(){return "CourseDraftDetail[redacted]";}
     }
+    record ReviewEvent(long reviewedVersion,String decision,String reasonCode,OffsetDateTime decidedAt) {}
     static final class CourseFailure extends RuntimeException {
         final HttpStatus status;final String code;
         CourseFailure(HttpStatus status,String code){this.status=status;this.code=code;}
     }
-    private static CourseFailure fail(HttpStatus status,String code){return new CourseFailure(status,code);}
+    static CourseFailure fail(HttpStatus status,String code){return new CourseFailure(status,code);}
     private static CourseFailure invalid(){return fail(HttpStatus.BAD_REQUEST,"INVALID_COURSE_DRAFT");}
     private static CourseFailure stale(){return fail(HttpStatus.CONFLICT,"STALE_COURSE");}
 }

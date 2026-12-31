@@ -57,6 +57,7 @@ class SecurityConfiguration {
             @Value("${senfonline.teacher-activation.enabled:false}") boolean teacherActivationEnabled,
             @Value("${senfonline.catalog.enabled:false}") boolean catalogEnabled,
             @Value("${senfonline.course-management.enabled:false}") boolean courseManagementEnabled,
+            @Value("${senfonline.course-review.enabled:false}") boolean courseReviewEnabled,
             ObjectProvider<JwtDecoder> decoder) throws Exception {
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         // Avoid servlet error dispatch replacing a CSRF/origin 403 with a bearer-auth 401.
@@ -65,6 +66,9 @@ class SecurityConfiguration {
             response.setContentType("application/problem+json");
             response.getWriter().write("{\"status\":403,\"title\":\"Forbidden\"}");
         }));
+        if (courseReviewEnabled && (!courseManagementEnabled || !teacherReviewEnabled)) {
+            throw new IllegalStateException("Course review requires course management and staff review");
+        }
         if (courseManagementEnabled && (!catalogEnabled || !teacherActivationEnabled || !sessionsEnabled)) {
             throw new IllegalStateException("Course drafts require catalog and teacher activation");
         }
@@ -106,7 +110,7 @@ class SecurityConfiguration {
                             "/api/v1/me/guardian-claims", "/api/v1/me/guardian-links/*",
                             "/api/v1/me/guardian-links/*/review", "/api/v1/me/teacher-application",
                             "/api/v1/me/teacher-application/submit", "/api/v1/me/teacher-application/withdraw",
-                            "/api/v1/me/courses", "/api/v1/me/courses/*", "/api/v1/me/courses/*/discard"));
+                            "/api/v1/me/courses", "/api/v1/me/courses/*", "/api/v1/me/courses/*/discard", "/api/v1/me/courses/*/submit"));
             http.addFilterBefore(new WebOriginFilter(webOrigin, csrfRepository, csrfHandler), CsrfFilter.class);
             DefaultBearerTokenResolver bearer = new DefaultBearerTokenResolver();
             http.oauth2ResourceServer(oauth -> oauth.bearerTokenResolver(request -> {
@@ -116,6 +120,7 @@ class SecurityConfiguration {
                         || (adminAccountsEnabled && isAdminPath(request.getServletPath()))
                         || (guardianReviewEnabled && isGuardianReviewPath(request.getServletPath()))
                         || (teacherReviewEnabled && isTeacherReviewPath(request.getServletPath()))
+                        || (courseReviewEnabled && isCourseReviewPath(request.getServletPath()))
                         || (teacherActivationEnabled && isTeacherActivationPath(request.getServletPath()))) {
                     Cookie[] cookies = request.getCookies();
                     if (cookies != null) {
@@ -144,6 +149,11 @@ class SecurityConfiguration {
                         "/api/v1/auth/web/me/password").authenticated();
                 auth.requestMatchers(HttpMethod.DELETE, "/api/v1/me/sessions/*",
                         "/api/v1/auth/web/me/sessions/*").authenticated();
+            }
+            if (courseReviewEnabled) {
+                auth.requestMatchers(HttpMethod.POST, "/api/v1/me/courses/*/submit",
+                        "/api/v1/auth/web/me/courses/*/submit", "/api/v1/auth/web/admin/courses/*/decision").authenticated();
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/web/admin/courses", "/api/v1/auth/web/admin/courses/*").authenticated();
             }
             if (courseManagementEnabled) {
                 auth.requestMatchers(HttpMethod.GET, "/api/v1/me/courses", "/api/v1/me/courses/*",
@@ -213,9 +223,13 @@ class SecurityConfiguration {
                 || path.equals(root + "/teacher-application/submit") || path.equals(root + "/teacher-application/withdraw")
                 || path.equals(root + "/teacher-profile")
                 || path.equals(root + "/courses")
-                || path.matches(java.util.regex.Pattern.quote(root) + "/courses/[^/]+(/discard)?")
+                || path.matches(java.util.regex.Pattern.quote(root) + "/courses/[^/]+(/discard|/submit)?")
                 || path.equals(root + "/catalog/categories")
                 || path.matches(java.util.regex.Pattern.quote(root) + "/catalog/categories/[^/]+/subjects");
+    }
+
+    private static boolean isCourseReviewPath(String path) {
+        return path.equals("/api/v1/auth/web/admin/courses") || path.startsWith("/api/v1/auth/web/admin/courses/");
     }
 
     private static boolean isTeacherActivationPath(String path) {
@@ -266,7 +280,8 @@ class SecurityConfiguration {
             boolean webRoute = Set.of(WEB_ROUTES).contains(request.getServletPath())
                     || isAccountPath(request.getServletPath(), "/api/v1/auth/web/me")
                     || isAdminPath(request.getServletPath()) || isGuardianReviewPath(request.getServletPath())
-                    || isTeacherReviewPath(request.getServletPath()) || isTeacherActivationPath(request.getServletPath());
+                    || isTeacherReviewPath(request.getServletPath()) || isTeacherActivationPath(request.getServletPath())
+                    || isCourseReviewPath(request.getServletPath());
             // The resource-server config exempts bearer-token requests from its CSRF filter.
             // Our resolver also accepts the web access cookie, so enforce browser CSRF independently.
             if (mutation && webRoute) {

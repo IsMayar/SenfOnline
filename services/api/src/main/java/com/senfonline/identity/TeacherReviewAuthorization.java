@@ -9,6 +9,7 @@ public interface TeacherReviewAuthorization {
     boolean consumeFreshCode(UUID actor, UUID sessionFactor, String code);
     boolean eligibleSyntheticApplicant(UUID applicant);
     void recordDecision(UUID actor, boolean approved);
+    UUID authorizedCourseReviewFactor(UUID actor, UUID session);
     UUID authorizedActivationFactor(UUID actor, UUID session);
     String eligibleActivationDisplayName(UUID applicant);
     boolean grantSyntheticTeacherRole(UUID actor, UUID applicant);

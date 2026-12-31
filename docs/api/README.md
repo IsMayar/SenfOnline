@@ -6,3 +6,5 @@ Authentication is opt-in and deny-by-default. See [registration](registration.md
 pending. No payment endpoints.
 See [the education catalog](catalog.md) for Phase 3.1 taxonomy and draft-course schema.
 See [private teacher course drafts](course-drafts.md) for Phase 3.2.
+
+- [Course submission and review](course-review.md)

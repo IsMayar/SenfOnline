@@ -32,6 +32,7 @@ import static org.mockito.Mockito.verify;
         "senfonline.registration.enabled=true",
         "senfonline.catalog.enabled=true",
         "senfonline.course-management.enabled=true",
+        "senfonline.course-review.enabled=true",
         "senfonline.registration.from-email=sender@example.invalid",
         "senfonline.sessions.enabled=true",
         "senfonline.sessions.signing-key=Y2ktdGVzdC1vbmx5LXN5bnRoZXRpYy1rZXktbm90LXJlYWw=",
@@ -58,7 +59,7 @@ class TeacherActivationHttpTests {
     @BeforeEach
     void clearSyntheticSourceBucket() {
         // The CI database is synthetic and reused across HTTP test classes.
-        jdbc.update("DELETE FROM registration_rate_limits WHERE scope IN ('login-source','teacher-review-source','teacher-activation-source','teacher-application-source','course-draft-source','register-source','verify-source')");
+        jdbc.update("DELETE FROM registration_rate_limits WHERE scope IN ('login-source','teacher-review-source','teacher-activation-source','teacher-application-source','course-draft-source','course-submit-source','course-review-source','register-source','verify-source')");
     }
 
     private UUID user(String role) {
@@ -441,6 +442,71 @@ class TeacherActivationHttpTests {
         assertThat(request("POST",nativePath,draft,nativeLogin(applicant)).statusCode()).isEqualTo(403);
         assertThat(jdbc.queryForMap("SELECT status,public_visible FROM courses WHERE id=?",UUID.fromString(id)))
                 .containsEntry("status","DRAFT").containsEntry("public_visible",false);
+    }
+
+    @Test
+    void courseReviewRequiresSubmissionCorrectionsFreshMfaAndCurrentEligibility() throws Exception {
+        String nativePath="me/courses", webPath="auth/web/me/courses", adminPath="auth/web/admin/courses";
+        String draft="""
+                {"title":"Synthetic review course","description":"Live practice","categoryCode":"mathematics",
+                "subjectCode":"algebra","classType":"GROUP","capacity":8,"languages":["دری"],"learningObjectives":["Solve equations"]}
+                """;
+        UUID applicant=user("STUDENT"), app=application(applicant,true);
+        activateFixture(app);
+        String[] owner=nativeLogin(applicant);
+        Web webOwner=loginWeb(applicant,null);
+        Web reviewer=admin();
+        var empty=request("POST",nativePath,draft.replace("[\"Solve equations\"]","[]"),owner);
+        assertThat(empty.statusCode()).isEqualTo(201);
+        assertThat(request("POST",nativePath+"/"+field(empty.body(),"id")+"/submit","{\"version\":0}",owner).statusCode()).isEqualTo(409);
+        var created=request("POST",nativePath,draft,owner);
+        assertThat(created.statusCode()).isEqualTo(201);
+        String id=field(created.body(),"id"), nativeCourse=nativePath+"/"+id, webCourse=webPath+"/"+id, adminCourse=adminPath+"/"+id;
+        assertThat(request("GET",adminCourse,"",headers(reviewer)).statusCode()).isEqualTo(404);
+        assertThat(request("POST",webCourse+"/submit","{\"version\":0}","Origin",ORIGIN,"Cookie",webOwner.cookies()).statusCode()).isEqualTo(403);
+        assertThat(request("POST",nativeCourse+"/submit","{\"version\":1}",owner).statusCode()).isEqualTo(409);
+        assertThat(request("POST",webCourse+"/submit","{\"version\":0}",headers(webOwner)).statusCode()).isEqualTo(200);
+        assertThat(request("GET",adminPath,"",headers(reviewer)).body()).contains(id);
+        assertThat(request("GET",adminCourse,"",owner).statusCode()).isIn(401,403);
+        assertThat(request("GET",adminCourse,"",headers(webOwner)).statusCode()).isEqualTo(403);
+        assertThat(request("GET",adminCourse,"",headers(reviewer)).body()).contains("SUBMITTED","Solve equations");
+        String update=draft.strip().replaceFirst("\\{","{\"version\":1,");
+        assertThat(request("PUT",nativeCourse,update,owner).statusCode()).isEqualTo(409);
+        assertThat(request("POST",nativeCourse+"/discard","{\"version\":1}",owner).statusCode()).isEqualTo(409);
+        assertThat(request("POST",adminCourse+"/decision",courseDecision(1,code(reviewer),"PUBLISHED","APPROVED_FOR_STAGING"),headers(reviewer)).statusCode()).isEqualTo(409);
+        assertThat(request("POST",adminCourse+"/decision",courseDecision(1,reviewer.loginCode(),"CHANGES_REQUESTED","OBJECTIVES_UNCLEAR"),headers(reviewer)).statusCode()).isEqualTo(403);
+        String correctionBody=courseDecision(1,code(reviewer),"CHANGES_REQUESTED","OBJECTIVES_UNCLEAR");
+        assertThat(request("POST",adminCourse+"/decision",correctionBody,"Origin",ORIGIN,"Cookie",reviewer.cookies()).statusCode()).isEqualTo(403);
+        assertThat(request("POST",adminCourse+"/decision",correctionBody,"Origin","https://wrong.example.invalid","Cookie",reviewer.cookies(),reviewer.csrfHeader(),reviewer.csrf()).statusCode()).isEqualTo(403);
+        var correction=request("POST",adminCourse+"/decision",correctionBody,headers(reviewer));
+        assertThat(correction.statusCode()).isEqualTo(200);
+        assertThat(request("GET",nativeCourse,"",owner).body()).contains("CHANGES_REQUESTED","OBJECTIVES_UNCLEAR");
+        assertThat(request("PUT",nativeCourse,update.replace("\"version\":1","\"version\":2"),owner).statusCode()).isEqualTo(200);
+        assertThat(request("POST",nativeCourse+"/submit","{\"version\":3}",owner).statusCode()).isEqualTo(200);
+        Web approver=admin();
+        assertThat(request("POST",adminCourse+"/decision",courseDecision(1,code(approver),"APPROVED","CONTENT_ACCEPTED"),headers(approver)).statusCode()).isEqualTo(409);
+        assertThat(request("POST",adminCourse+"/decision",courseDecision(4,code(approver),"APPROVED","CONTENT_ACCEPTED"),headers(approver)).statusCode()).isEqualTo(200);
+        Web publisher=admin();
+        jdbc.update("UPDATE users SET eligibility_state='RESTRICTED' WHERE id=?",applicant);
+        assertThat(request("POST",adminCourse+"/decision",courseDecision(5,code(publisher),"PUBLISHED","APPROVED_FOR_STAGING"),headers(publisher)).statusCode()).isEqualTo(409);
+        jdbc.update("UPDATE users SET eligibility_state='ELIGIBLE' WHERE id=?",applicant);
+        assertThat(request("POST",adminCourse+"/decision",courseDecision(5,code(publisher),"PUBLISHED","APPROVED_FOR_STAGING"),headers(publisher)).statusCode()).isEqualTo(200);
+        assertThat(request("GET",webCourse,"",headers(webOwner)).body()).contains("PUBLISHED","APPROVED_FOR_STAGING","CONTENT_ACCEPTED","OBJECTIVES_UNCLEAR");
+        assertThat(request("GET",nativePath,"",owner).body()).contains(id,"PUBLISHED");
+        assertThat(request("GET","courses/"+id,"").statusCode()).isIn(401,403);
+        assertThat(jdbc.queryForMap("SELECT status,version,public_visible FROM courses WHERE id=?",UUID.fromString(id)))
+                .containsEntry("status","PUBLISHED").containsEntry("version",6L).containsEntry("public_visible",false);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM course_review_events WHERE course_id=?",Long.class,UUID.fromString(id))).isEqualTo(3L);
+
+        String rejectedId=field(request("POST",nativePath,draft,owner).body(),"id");
+        assertThat(request("POST",nativePath+"/"+rejectedId+"/submit","{\"version\":0}",owner).statusCode()).isEqualTo(200);
+        Web rejecter=admin();
+        assertThat(request("POST",adminPath+"/"+rejectedId+"/decision",courseDecision(1,code(rejecter),"REJECTED","CONTENT_UNSUITABLE"),headers(rejecter)).statusCode()).isEqualTo(200);
+        assertThat(request("POST",nativePath+"/"+rejectedId+"/submit","{\"version\":2}",owner).statusCode()).isEqualTo(409);
+    }
+
+    private static String courseDecision(long version,String code,String decision,String reason) {
+        return "{\"version\":"+version+",\"mfaCode\":\""+code+"\",\"decision\":\""+decision+"\",\"reason\":\""+reason+"\"}";
     }
 
     private record Web(UUID id, byte[] seed, String loginCode, String cookies, String csrfHeader, String csrf) {}

@@ -22,3 +22,11 @@
   loss/revocation with preserved private draft.
 - V013 adds a dedicated teacher capability and ordered objectives.
 - No frontend or physical device tests yet; no production launch.
+
+## 3.3 — Course submission and review
+- V014 extends private status lifecycle, review history and dedicated staff permission.
+- HTTP integration covers incomplete submission, ownership/auth transport, CSRF,
+  draft privacy, correction/edit/resubmit, stale versions, terminal rejection,
+  approval and staging-only publication, MFA replay denial and teacher eligibility
+  revalidation. Database retains the synthetic-only and non-public constraints.
+- Production publication, catalog discovery and frontend integration remain gated.
