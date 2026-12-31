@@ -1,8 +1,10 @@
+import type { TeacherApplication, TeacherDraft, TeacherProfile } from '../teacher-types.ts';
 import type { Account, Profile, Session } from './types.ts';
 export type { Account, Profile, Session } from './types.ts';
 export class NativeAuthError extends Error {
   readonly status: number;
-  constructor(status: number) { super('Account request failed'); this.status = status; }
+  readonly code?: string;
+  constructor(status: number, code?: string) { super('Account request failed'); this.status = status; this.code = code; }
 }
 type Tokens = { accessToken: string; refreshToken: string; expiresIn: number; refreshExpiresAt: string };
 type Transport = typeof fetch;
@@ -20,12 +22,14 @@ export class NativeAuthClient {
   private tokens: Tokens | null = null;
   private tail: Promise<unknown> = Promise.resolve();
   readonly enabled: boolean;
+  readonly teacherEnabled: boolean;
   private readonly origin: string;
   private readonly transport: Transport;
-  constructor(origin: string, enabled: boolean, transport: Transport = fetch) {
+  constructor(origin: string, enabled: boolean, transport: Transport = fetch, teacherEnabled = false) {
     this.origin = origin; this.transport = transport;
     try { const url = new URL(origin); this.enabled = enabled && url.protocol === 'https:' && url.origin === origin; }
     catch { this.enabled = false; }
+    this.teacherEnabled = this.enabled && teacherEnabled;
   }
   get hasSession() { return this.tokens !== null; }
   private queue<T>(task: () => Promise<T>): Promise<T> {
@@ -45,7 +49,14 @@ export class NativeAuthClient {
         credentials: 'omit', cache: 'no-store', redirect: 'error',
       });
     } catch { throw new NativeAuthError(503); }
-    if (!response.ok) throw new NativeAuthError(response.status);
+    if (!response.ok) {
+      let code: string | undefined;
+      try {
+        const problem = await response.json() as { code?: unknown };
+        if (typeof problem?.code === 'string' && /^[A-Z_]{1,64}$/.test(problem.code)) code = problem.code;
+      } catch { /* Never expose upstream error messages. */ }
+      throw new NativeAuthError(response.status, code);
+    }
     if (response.status === 204) return undefined as T;
     try { return await response.json() as T; } catch { throw new NativeAuthError(503); }
   }
@@ -62,6 +73,22 @@ export class NativeAuthClient {
       catch (retryError) { if (retryError instanceof NativeAuthError && retryError.status === 401) this.tokens = null; throw retryError; }
     }
   }
+  private teacherRequest<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+    if (!this.teacherEnabled) return Promise.reject(new NativeAuthError(503));
+    return this.queue(() => this.authenticated<T>(path, method, body));
+  }
+  teacherApplication() { return this.teacherRequest<TeacherApplication>('me/teacher-application'); }
+  createTeacherApplication() { return this.teacherRequest<TeacherApplication>('me/teacher-application', 'POST', {}); }
+  saveTeacherApplication(draft: TeacherDraft, version: number) {
+    return this.teacherRequest<TeacherApplication>('me/teacher-application', 'PUT', {...draft, version});
+  }
+  submitTeacherApplication(version: number) {
+    return this.teacherRequest<TeacherApplication>('me/teacher-application/submit', 'POST', {version});
+  }
+  withdrawTeacherApplication(version: number) {
+    return this.teacherRequest<TeacherApplication>('me/teacher-application/withdraw', 'POST', {version});
+  }
+  teacherProfile() { return this.teacherRequest<TeacherProfile>('me/teacher-profile'); }
   register(input: { displayName: string; email: string; password: string; locale: Account['locale']; timeZone: string }) { return this.request('auth/register', 'POST', input); }
   verify(token: string) { return this.request('auth/verify-email', 'POST', { token }); }
   resend(email: string) { return this.request('auth/resend-verification', 'POST', { email }); }

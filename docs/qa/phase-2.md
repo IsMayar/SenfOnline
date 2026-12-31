@@ -60,3 +60,14 @@ No real accounts, admin UI or payments.
 - Check denied non-admin access, stale versions, reused codes and disabled activation.
 - Check English, Dari, Pashto and Arabic, light/dark and narrow layouts.
 - No real teacher onboarding, public profiles, payments or native admin portal.
+
+## 2.7 — Native teacher onboarding
+- Automated: independent feature gate, exact bearer routes, versioned payloads,
+  safe error codes, no mutation replay, shared multilingual draft validation.
+- Device QA (pending): verify disabled route on iOS, Android and Expo web;
+  guest mode, eligible synthetic login, create/save/submit/withdraw, stale writes,
+  reload and confirmation, decision/status, approved profile before/after activation,
+  revocation after refresh, sign-out, denied ineligible/non-synthetic accounts.
+- Check keyboard, accessibility, light/dark and RTL on both physical platforms.
+- Draft changes are local until saved; leaving the route discards unsaved fields.
+- No public teacher profiles, real onboarding, payments or native administration.
