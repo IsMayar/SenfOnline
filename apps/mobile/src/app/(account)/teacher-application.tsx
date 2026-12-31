@@ -1,1 +1,1 @@
-export { default } from '@/features/teacher/screens/TeacherApplicationScreen';
+export { default } from '@/features/teacher-onboarding/screens/TeacherApplicationScreen';

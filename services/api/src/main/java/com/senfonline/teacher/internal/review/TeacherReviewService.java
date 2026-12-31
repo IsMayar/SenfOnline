@@ -2,7 +2,7 @@ package com.senfonline.teacher.internal.review;
 
 import com.senfonline.identity.AccountSessionAccess;
 import com.senfonline.identity.Role;
-import com.senfonline.identity.TeacherReviewAuthorization;
+import com.senfonline.identity.TeachingAdministrationAuthorization;
 import com.senfonline.teacher.TeacherApplicationPolicy;
 import com.senfonline.teacher.TeacherApplicationStatus;
 import java.time.OffsetDateTime;
@@ -21,10 +21,10 @@ import static com.senfonline.teacher.TeacherApplicationStatus.*;
 class TeacherReviewService {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
-    private final TeacherReviewAuthorization authorization;
+    private final TeachingAdministrationAuthorization authorization;
     private final AccountSessionAccess limits;
 
-    TeacherReviewService(JdbcTemplate jdbc, TransactionTemplate tx, TeacherReviewAuthorization authorization,
+    TeacherReviewService(JdbcTemplate jdbc, TransactionTemplate tx, TeachingAdministrationAuthorization authorization,
                          AccountSessionAccess limits) {
         this.jdbc=jdbc; this.tx=tx; this.authorization=authorization; this.limits=limits;
     }

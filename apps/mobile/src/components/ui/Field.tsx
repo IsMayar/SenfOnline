@@ -1,5 +1,5 @@
 import { View, TextInput, type TextInputProps } from 'react-native';
-import { usePreferences } from '@/features/preferences/PreferencesProvider';
+import { usePreferences } from '@/features/preferences/providers/PreferencesProvider';
 import { Label } from './Label';
 export function Field({ label, ...props }: TextInputProps & { label: string }) {
   const { colors, rtl } = usePreferences();

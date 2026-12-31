@@ -1,1 +1,1 @@
-export { default } from '@/features/discovery/screens/HomeScreen';
+export { default } from '@/features/home/screens/HomeScreen';

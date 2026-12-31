@@ -2,12 +2,12 @@ import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { type Account, type Profile, type Session } from '@senfonline/api-client';
 import { teacherCopy } from '@senfonline/i18n';
-import { auth } from '@/features/auth/api/native-auth-client';
+import { auth } from '@/lib/api/native-api-client';
 import { Button, Field, Label } from '@/components/ui';
 import { Screen } from '@/components/layout/Screen';
 import { PreferencesControls } from '@/features/preferences/components/PreferencesControls';
-import { usePreferences } from '@/features/preferences/PreferencesProvider';
-import { errorMessage } from '@/features/auth/lib/auth-error';
+import { usePreferences } from '@/features/preferences/providers/PreferencesProvider';
+import { errorMessage } from '@/lib/api/api-error-message';
 export default function AccountScreen() {
   const router = useRouter();
   const { t, locale, mode, setLocale, setMode } = usePreferences();
