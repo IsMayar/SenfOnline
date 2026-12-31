@@ -52,7 +52,10 @@ export default function TeacherApplicationScreen(){
         try{
           const p=await auth.teacherProfile();
           if(generation.current===current&&p.status==='ACTIVE'&&p.stagingOnly&&!p.publicVisible)setProfile(p);
-        }catch{/* Role alone never grants private profile access. */}
+        }catch{
+          // Activation/revocation can invalidate the current session between application and profile reads.
+          if(generation.current===current&&!auth.hasSession){clear();setLoad('denied');router.replace('/sign-in');}
+        }
       }
     }catch(e){
       if(generation.current!==current)return;

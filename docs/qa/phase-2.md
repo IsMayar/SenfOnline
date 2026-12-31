@@ -71,3 +71,43 @@ No real accounts, admin UI or payments.
 - Check keyboard, accessibility, light/dark and RTL on both physical platforms.
 - Draft changes are local until saved; leaving the route discards unsaved fields.
 - No public teacher profiles, real onboarding, payments or native administration.
+
+## 2.8 — Cross-platform teacher onboarding verification
+
+### Automated regression gate
+- A real Spring Boot/PostgreSQL HTTP test registers a unique synthetic learner,
+  captures its verification email through a mocked mail sender, verifies it,
+  and checks that pending eligibility cannot create a teacher application.
+- The test grants only the isolated adult eligibility fixture via SQL; application
+  creation, web draft update, native submission, administrator review, activation,
+  and revocation all use HTTP. No direct inserts into application/profile tables.
+- It verifies multilingual values and versions across both transports, stale-write
+  denial, approval without a teacher role, private-only profile parity, both old
+  access sessions invalidated at activation and revocation, refresh denial and
+  final role removal.
+- The Next.js route handler test exercises flag gating, exact HTTPS Origin,
+  canonical queue parameters, bounded request bodies, cookie filtering,
+  authorization-header stripping, CSRF forwarding, redirect rejection and no-store.
+- Web and native clients clear application information when a profile read detects
+  the session has been invalidated; web writes require reload after uncertain errors.
+
+### Manual release gate (not yet executed)
+Use a **disposable** PostgreSQL database and isolated HTTPS test origin. Do not reuse
+production credentials, accounts, signing keys or MFA secrets. Use a pre-enrolled
+synthetic administrator and synthetic eligible adult fixture; the public registration
+flow cannot grant that eligibility. Enable only the relevant backend, web and native
+flags documented in .env.example. Keep real teaching and payment integrations off.
+
+| Check | Web | iOS | Android |
+| --- | --- | --- | --- |
+| Guest mode; sign-up, email verification, sign-in | Pending | Pending | Pending |
+| Create, save and reload multilingual draft | Pending | Pending | Pending |
+| Submit; stale version conflict and withdrawal | Pending | Pending | Pending |
+| Review and fresh-MFA approval/activation/revocation | Pending | N/A (web admin only) | N/A (web admin only) |
+| Read decision and private profile; re-login after role changes | Pending | Pending | Pending |
+| Reject/deny minor, pending, non-synthetic and non-admin accounts | Pending | Pending | Pending |
+| Four locales, RTL, dark/light mode, small screens, keyboard/accessibility | Pending | Pending | Pending |
+
+Record OS/browser version, commit SHA, test fixture identifier (not credentials),
+expected/actual behavior and pass/fail for each check. Do not treat successful
+CI builds or simulated HTTP transports as a physical-device or browser pass.

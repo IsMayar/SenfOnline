@@ -32,7 +32,7 @@ export function TeacherApplicationScreen() {
   const [eligible,setEligible]=useState(false),[app,setApp]=useState<TeacherApplication|null>(null);
   const [profile,setProfile]=useState<TeacherProfile|null>(null),[fields,setFields]=useState<DraftFields|null>(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
-  const [confirmation,setConfirmation]=useState<Action|null>(null);
+  const [confirmation,setConfirmation]=useState<Action|null>(null),[stale,setStale]=useState(false);
   const inFlight=useRef(false);
   const dirty=!!(app&&fields&&JSON.stringify(fields)!==JSON.stringify(toFields(app)));
   useEffect(()=>{
@@ -47,7 +47,12 @@ export function TeacherApplicationScreen() {
           if(cancelled)return;
           setApp(result);setFields(toFields(result));setLoad('ready');
           if(result.status==='APPROVED'&&account.roles.includes('TEACHER')){
-            try{const p=await teacher.profile();if(!cancelled)setProfile(p);}catch{/* private profile is separately gated */}
+            try{
+              const p=await teacher.profile();
+              if(!cancelled&&p.status==='ACTIVE'&&p.stagingOnly&&!p.publicVisible)setProfile(p);
+            }catch(e){
+              if(!cancelled&&e instanceof AuthError&&e.status===401){setApp(null);setFields(null);setProfile(null);setLoad('denied');router.replace('/sign-in');}
+            }
           }
         }catch(e){
           if(cancelled)return;
@@ -64,19 +69,22 @@ export function TeacherApplicationScreen() {
     void fetchApplication();return()=>{cancelled=true;};
   },[attempt,router]);
   async function run(task:()=>Promise<TeacherApplication>,success=''){
-    if(inFlight.current)return;
+    if(inFlight.current||stale)return;
     inFlight.current=true;setBusy(true);setError('');setMessage('');setConfirmation(null);
     try{
       const result=await task();setApp(result);setFields(toFields(result));setLoad('ready');setMessage(success);
     }catch(e){
-      if(e instanceof AuthError&&e.status===401)router.replace('/sign-in');
-      else if(e instanceof AuthError&&e.status===403)setError(c.unavailable);
-      else setError(errorMessage(e,t));
+      if(e instanceof AuthError&&e.status===401){setApp(null);setFields(null);setProfile(null);setLoad('denied');router.replace('/sign-in');}
+      else{
+        setError(e instanceof AuthError&&e.status===403?c.unavailable:errorMessage(e,t));
+        // Don't replay a stale or ambiguous mutation; reload current authoritative state.
+        setStale(true);
+      }
     }finally{inFlight.current=false;setBusy(false);}
   }
   function reload(){
     if(busy||(dirty&&!window.confirm(c.reloadConfirm)))return;
-    setLoad('loading');setApp(null);setFields(null);setProfile(null);setMessage('');setError('');setConfirmation(null);setAttempt(x=>x+1);
+    setStale(false);setLoad('loading');setApp(null);setFields(null);setProfile(null);setMessage('');setError('');setConfirmation(null);setAttempt(x=>x+1);
   }
   function update(key:keyof DraftFields,value:string){setFields(old=>old?{...old,[key]:value}:old);setConfirmation(null);setMessage('');}
   function save(e:FormEvent<HTMLFormElement>){
@@ -87,7 +95,7 @@ export function TeacherApplicationScreen() {
   const statusLabel=app?{DRAFT:c.draft,SUBMITTED:c.submitted,APPROVED:c.approved,REJECTED:c.rejected,WITHDRAWN:c.withdrawn}[app.status]:'';
   const reasons:Record<string,string>={QUALIFICATIONS_ACCEPTED:c.accepted,QUALIFICATIONS_INSUFFICIENT:c.insufficient,INELIGIBLE:c.ineligible,INFORMATION_INCOMPLETE:c.incomplete};
   const reason=app?.decisionCode?reasons[app.decisionCode]:undefined;
-  const canSubmit=!!(app&&app.status==='DRAFT'&&eligible&&!dirty&&complete(app)&&!busy);
+  const canSubmit=!!(app&&app.status==='DRAFT'&&eligible&&!dirty&&complete(app)&&!busy&&!stale);
   return <main className="account-shell">
     <header className="site-header"><BrandLogo/><PreferenceControls/><Link className="secondary" href="/account">{t.account}</Link></header>
     <div className="teacher-content">
@@ -99,7 +107,8 @@ export function TeacherApplicationScreen() {
       {load==='failed'&&<section className="panel"><p role="alert">{t.unavailable}</p><button className="secondary" onClick={reload}>{t.retry}</button></section>}
       {load==='denied'&&<section className="panel"><p>{c.unavailable}</p><button className="secondary" onClick={reload}>{t.retry}</button></section>}
       {load==='missing'&&<section className="panel"><h2>{c.missing}</h2><p>{c.steps}</p>
-        {eligible?<button className="primary" disabled={busy} onClick={()=>void run(teacher.create)}>{busy?t.busy:c.create}</button>:<p className="notice">{c.eligible}</p>}
+        {eligible?<button className="primary" disabled={busy||stale} onClick={()=>void run(teacher.create)}>{busy?t.busy:c.create}</button>:<p className="notice">{c.eligible}</p>}
+        {stale&&<button className="secondary" onClick={reload}>{c.reload}</button>}
       </section>}
       {load==='ready'&&app&&<>
         <section className="teacher-status panel">
@@ -116,7 +125,7 @@ export function TeacherApplicationScreen() {
         <div className="teacher-grid">
           <section className="panel teacher-main">
             {app.status==='DRAFT'&&fields&&eligible?<form className="auth-form teacher-form" onSubmit={save}>
-              <fieldset disabled={busy||confirmation!==null}>
+              <fieldset disabled={busy||stale||confirmation!==null}>
                 <label className="field">{c.headline}<input maxLength={160} value={fields.headline} onChange={e=>update('headline',e.target.value)}/></label>
                 <label className="field">{c.biography}<textarea rows={5} maxLength={2000} value={fields.biography} onChange={e=>update('biography',e.target.value)}/></label>
                 <label className="field">{c.qualifications}<textarea rows={4} maxLength={2000} value={fields.qualificationsSummary} onChange={e=>update('qualificationsSummary',e.target.value)}/></label>
@@ -124,14 +133,14 @@ export function TeacherApplicationScreen() {
                 <label className="field">{c.subjects}<textarea dir="auto" rows={3} maxLength={2420} value={fields.subjects} onChange={e=>update('subjects',e.target.value)}/><small>{c.labelHint}</small></label>
                 <label className="field">{c.languages}<textarea dir="auto" rows={3} maxLength={2420} value={fields.languages} onChange={e=>update('languages',e.target.value)}/><small>{c.labelHint}</small></label>
                 {dirty&&<p className="notice" role="status">{c.unsaved}</p>}
-                <button className="secondary" type="submit" disabled={!dirty||busy}>{busy?t.busy:c.save}</button>
+                <button className="secondary" type="submit" disabled={!dirty||busy||stale}>{busy?t.busy:c.save}</button>
               </fieldset>
             </form>:<Details value={app} c={c}/>}
             {app.status==='DRAFT'&&!eligible&&<p className="notice">{c.eligible}</p>}
             {(app.status==='DRAFT'||app.status==='SUBMITTED')&&<div className="teacher-actions">
               {app.status==='DRAFT'&&<><button className="primary" disabled={!canSubmit||confirmation!==null} onClick={()=>setConfirmation('submit')}>{c.submit}</button>
                 {!canSubmit&&!busy&&<small>{c.complete}</small>}</>}
-              <button className="teacher-danger" disabled={busy||confirmation!==null} onClick={()=>setConfirmation('withdraw')}>{c.withdraw}</button>
+              <button className="teacher-danger" disabled={busy||stale||confirmation!==null} onClick={()=>setConfirmation('withdraw')}>{c.withdraw}</button>
             </div>}
             {confirmation&&<section className="teacher-confirm" aria-live="polite" aria-label={c.confirm}>
               <p>{confirmation==='submit'?c.confirmSubmit:c.confirmWithdraw}</p>

@@ -13,6 +13,10 @@ import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.BeforeEach;
+import org.mockito.ArgumentCaptor;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,8 +25,12 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "senfonline.registration.enabled=true",
+        "senfonline.registration.from-email=sender@example.invalid",
         "senfonline.sessions.enabled=true",
         "senfonline.sessions.signing-key=Y2ktdGVzdC1vbmx5LXN5bnRoZXRpYy1rZXktbm90LXJlYWw=",
         "senfonline.sessions.web-origin=https://staging.example.invalid",
@@ -37,6 +45,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TeacherActivationHttpTests {
     @LocalServerPort int port;
     @Autowired JdbcTemplate jdbc;
+    @MockitoBean JavaMailSender mailSender;
     private final HttpClient http = HttpClient.newHttpClient();
     private static final String ORIGIN = "https://staging.example.invalid";
     private static final String PASSWORD = "synthetic-admin-password";
@@ -47,7 +56,7 @@ class TeacherActivationHttpTests {
     @BeforeEach
     void clearSyntheticSourceBucket() {
         // The CI database is synthetic and reused across HTTP test classes.
-        jdbc.update("DELETE FROM registration_rate_limits WHERE scope IN ('login-source','teacher-review-source','teacher-activation-source')");
+        jdbc.update("DELETE FROM registration_rate_limits WHERE scope IN ('login-source','teacher-review-source','teacher-activation-source','teacher-application-source','register-source','verify-source')");
     }
 
     private UUID user(String role) {
@@ -215,5 +224,97 @@ class TeacherActivationHttpTests {
         assertThat(request("POST",ROOT+id+"/activate",activation(2,code(staff)),headers(staff)).statusCode()).isEqualTo(404);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM teacher_profiles WHERE application_id=?",Long.class,id)).isZero();
     }
+    // Exercise the real HTTP contract across the two client transports without pre-inserting
+    // application/review/profile rows. Only eligibility and enrolled staff are test fixtures.
+    @Test
+    void registeredApplicantCrossesNativeAndWebLifecycleAndBothSessionsAreRevoked() throws Exception {
+        String email=UUID.randomUUID()+"@example.invalid";
+        String registration="""
+                {"email":"%s","password":"%s","displayName":"Synthetic cross-platform teacher","locale":"fa-AF","timeZone":"Asia/Kabul"}
+                """.formatted(email,PASSWORD);
+        assertThat(request("POST","auth/register",registration).statusCode()).isEqualTo(202);
+        ArgumentCaptor<SimpleMailMessage> message=ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender,timeout(10000)).send(message.capture());
+        assertThat(message.getValue().getTo()).containsExactly(email);
+        String token=message.getValue().getText().split("\\R\\s*\\R")[1].strip();
+        assertThat(request("POST","auth/verify-email","{\"token\":\""+token+"\"}").statusCode()).isEqualTo(200);
+        UUID applicant=jdbc.queryForObject("SELECT id FROM users WHERE email_normalized=?",UUID.class,email);
+        assertThat(jdbc.queryForObject("SELECT eligibility_state FROM users WHERE id=?",String.class,applicant)).isEqualTo("PENDING");
+        var initial=request("POST","auth/login","{\"email\":\""+email+"\",\"password\":\""+PASSWORD+"\"}");
+        assertThat(initial.statusCode()).isEqualTo(200);
+        String[] nativeBeforeEligibility={"Authorization","Bearer "+field(initial.body(),"accessToken")};
+        String nativePath="me/teacher-application", webPath="auth/web/me/teacher-application";
+        assertThat(request("POST",nativePath,"{}",nativeBeforeEligibility).statusCode()).isEqualTo(403);
+
+        // No public endpoint can grant eligibility; an explicitly synthetic adult fixture is required.
+        jdbc.update("UPDATE users SET age_band='AGE_18_PLUS',age_declared_at=CURRENT_TIMESTAMP,eligibility_state='ELIGIBLE' WHERE id=?",applicant);
+        var login=request("POST","auth/login","{\"email\":\""+email+"\",\"password\":\""+PASSWORD+"\"}");
+        assertThat(login.statusCode()).isEqualTo(200);
+        String[] nativeOwner={"Authorization","Bearer "+field(login.body(),"accessToken")};
+        String nativeRefresh=field(login.body(),"refreshToken");
+        var csrf=request("GET","auth/web/csrf","");
+        String csrfCookie=cookie(csrf,"__Host-senf-csrf"), csrfHeader=field(csrf.body(),"headerName"), csrfToken=field(csrf.body(),"token");
+        var webLogin=request("POST","auth/web/login","{\"email\":\""+email+"\",\"password\":\""+PASSWORD+"\"}",
+                "Origin",ORIGIN,"Cookie",csrfCookie,csrfHeader,csrfToken);
+        assertThat(webLogin.statusCode()).isEqualTo(200);
+        String[] webOwner={"Origin",ORIGIN,"Cookie",csrfCookie+"; "+cookie(webLogin,"__Host-senf-access"),csrfHeader,csrfToken};
+        var created=request("POST",nativePath,"{}",nativeOwner);
+        assertThat(created.statusCode()).isEqualTo(201);
+        String id=field(created.body(),"id");
+        assertThat(request("GET",webPath,"",webOwner).body()).contains(id,"DRAFT");
+        String draft="""
+                {"version":0,"headline":"Synthetic cross-platform teacher","biography":"Synthetic biography",
+                "qualificationsSummary":"Synthetic qualifications","yearsExperience":2,
+                "subjects":["Mathematics","ریاضی"],"languages":["دری","پښتو","日本語"]}
+                """;
+        assertThat(request("PUT",webPath,draft,webOwner).statusCode()).isEqualTo(200);
+        assertThat(request("GET",nativePath,"",nativeOwner).body()).contains(id,"日本語","پښتو");
+        assertThat(request("POST",nativePath+"/submit","{\"version\":0}",nativeOwner).statusCode()).isEqualTo(409);
+        var submission=request("POST",nativePath+"/submit","{\"version\":1}",nativeOwner);
+        assertThat(submission.statusCode()).isEqualTo(200);
+        assertThat(submission.body()).contains("SUBMITTED");
+
+        Web reviewer=admin();
+        String review="auth/web/admin/teacher-applications";
+        assertThat(request("GET",review+"?status=SUBMITTED","",headers(reviewer)).body()).contains(id);
+        assertThat(request("GET",review+"/"+id,"",headers(reviewer)).body()).contains("日本語","ریاضی");
+        assertThat(request("GET",review+"/"+id,"",nativeOwner).statusCode()).isIn(401,403);
+        var approved=request("POST",review+"/"+id+"/decision",decision(2,code(reviewer),"APPROVED","QUALIFICATIONS_ACCEPTED"),headers(reviewer));
+        assertThat(approved.statusCode()).isEqualTo(200);
+        assertThat(request("GET",nativePath,"",nativeOwner).body()).contains("APPROVED","QUALIFICATIONS_ACCEPTED");
+        assertThat(request("GET",webPath,"",webOwner).body()).contains("APPROVED");
+        assertThat(request("GET","me/teacher-profile","",nativeOwner).statusCode()).isEqualTo(403);
+        assertThat(jdbc.queryForList("SELECT role FROM user_roles WHERE user_id=?",String.class,applicant)).containsExactly("STUDENT");
+        Web activator=admin();
+        assertThat(request("POST",ROOT+id+"/activate",activation(3,code(activator)),headers(activator)).statusCode()).isEqualTo(200);
+        assertThat(request("GET",nativePath,"",nativeOwner).statusCode()).isEqualTo(401);
+        assertThat(request("GET",webPath,"",webOwner).statusCode()).isEqualTo(401);
+        assertThat(request("POST","auth/refresh","{\"refreshToken\":\""+nativeRefresh+"\"}").statusCode()).isEqualTo(401);
+
+        var newNative=request("POST","auth/login","{\"email\":\""+email+"\",\"password\":\""+PASSWORD+"\"}");
+        assertThat(newNative.statusCode()).isEqualTo(200);
+        String[] teacherNative={"Authorization","Bearer "+field(newNative.body(),"accessToken")};
+        var newWeb=request("POST","auth/web/login","{\"email\":\""+email+"\",\"password\":\""+PASSWORD+"\"}",
+                "Origin",ORIGIN,"Cookie",csrfCookie,csrfHeader,csrfToken);
+        assertThat(newWeb.statusCode()).isEqualTo(200);
+        String[] teacherWeb={"Origin",ORIGIN,"Cookie",csrfCookie+"; "+cookie(newWeb,"__Host-senf-access"),csrfHeader,csrfToken};
+        var nativeProfile=request("GET","me/teacher-profile","",teacherNative);
+        var webProfile=request("GET","auth/web/me/teacher-profile","",teacherWeb);
+        assertThat(nativeProfile.statusCode()).isEqualTo(200);
+        assertThat(webProfile.statusCode()).isEqualTo(200);
+        assertThat(nativeProfile.body()).isEqualTo(webProfile.body()).contains("日本語","Synthetic cross-platform teacher");
+        assertThat(nativeProfile.body().replaceAll("\\s+","")).contains("\"stagingOnly\":true","\"publicVisible\":false");
+        Web revoker=admin();
+        assertThat(request("POST",ROOT+id+"/revoke",revoke(0,code(revoker)),headers(revoker)).statusCode()).isEqualTo(200);
+        assertThat(request("GET","me/teacher-profile","",teacherNative).statusCode()).isEqualTo(401);
+        assertThat(request("GET","auth/web/me/teacher-profile","",teacherWeb).statusCode()).isEqualTo(401);
+        var afterRevocation=request("POST","auth/login","{\"email\":\""+email+"\",\"password\":\""+PASSWORD+"\"}");
+        assertThat(afterRevocation.statusCode()).isEqualTo(200);
+        String[] revokedOwner={"Authorization","Bearer "+field(afterRevocation.body(),"accessToken")};
+        assertThat(request("GET","me/teacher-profile","",revokedOwner).statusCode()).isEqualTo(403);
+        assertThat(request("GET",nativePath,"",revokedOwner).body()).contains("APPROVED");
+        assertThat(jdbc.queryForList("SELECT role FROM user_roles WHERE user_id=?",String.class,applicant)).containsExactly("STUDENT");
+    }
+
     private record Web(UUID id, byte[] seed, String loginCode, String cookies, String csrfHeader, String csrf) {}
 }
