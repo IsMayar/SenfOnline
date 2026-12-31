@@ -116,21 +116,23 @@ class TeacherApplicationService {
     private ApplicationView find(UUID user) {
         // Lock order is identity account then application for every operation.
         List<ApplicationView> rows = jdbc.query("""
-                SELECT id,status,version,headline,biography,qualifications_summary,years_experience,
-                    created_at,updated_at,submitted_at,decided_at,withdrawn_at
-                FROM teacher_applications WHERE applicant_user_id=? FOR UPDATE
+                SELECT a.id,a.status,a.version,a.headline,a.biography,a.qualifications_summary,a.years_experience,
+                    a.created_at,a.updated_at,a.submitted_at,a.decided_at,a.withdrawn_at,r.decision_code
+                FROM teacher_applications a LEFT JOIN teacher_application_reviews r
+                    ON r.application_id=a.id AND r.submitted_version=a.version-1
+                WHERE a.applicant_user_id=? FOR UPDATE OF a
                 """, (rs,row) -> new ApplicationView(rs.getObject(1, UUID.class),
                 TeacherApplicationStatus.valueOf(rs.getString(2)), rs.getLong(3), rs.getString(4),
                 rs.getString(5), rs.getString(6), rs.getObject(7, Integer.class),
                 List.of(), List.of(), rs.getObject(8, OffsetDateTime.class), rs.getObject(9, OffsetDateTime.class),
                 rs.getObject(10, OffsetDateTime.class), rs.getObject(11, OffsetDateTime.class),
-                rs.getObject(12, OffsetDateTime.class)), user);
+                rs.getObject(12, OffsetDateTime.class), rs.getString(13)), user);
         if (rows.isEmpty()) return null;
         var r = rows.getFirst();
         return new ApplicationView(r.id(), r.status(), r.version(), r.headline(), r.biography(), r.qualificationsSummary(),
                 r.yearsExperience(), jdbc.queryForList("SELECT subject FROM teacher_application_subjects WHERE application_id=? ORDER BY subject",
                 String.class, r.id()), jdbc.queryForList("SELECT language FROM teacher_application_languages WHERE application_id=? ORDER BY language",
-                String.class, r.id()), r.createdAt(), r.updatedAt(), r.submittedAt(), r.decidedAt(), r.withdrawnAt());
+                String.class, r.id()), r.createdAt(), r.updatedAt(), r.submittedAt(), r.decidedAt(), r.withdrawnAt(), r.decisionCode());
     }
 
     private void throttle(UUID user, String source) {
@@ -174,7 +176,7 @@ class TeacherApplicationService {
     record ApplicationView(UUID id, TeacherApplicationStatus status, long version, String headline, String biography,
                            String qualificationsSummary, Integer yearsExperience, List<String> subjects, List<String> languages,
                            OffsetDateTime createdAt, OffsetDateTime updatedAt, OffsetDateTime submittedAt,
-                           OffsetDateTime decidedAt, OffsetDateTime withdrawnAt) {
+                           OffsetDateTime decidedAt, OffsetDateTime withdrawnAt, String decisionCode) {
         @Override public String toString() { return "ApplicationView[redacted]"; }
     }
     static final class ApplicationFailure extends RuntimeException {

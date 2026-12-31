@@ -24,3 +24,10 @@ They cover draft lifecycle, ownership, stale writes, incomplete submission, dupl
 languages, terminal state, no role assignment, pending/minor/non-test account denial,
 and separate web cookie/CSRF/Origin checks. Keep TEACHER_APPLICATIONS_ENABLED=false
 outside isolated synthetic environments. No frontend or real onboarding in this step.
+
+## 2.3 Admin review API
+
+CI HTTP tests cover the MFA-bound administrator queue and detail, denied learners
+and non-admin staff, synthetic-only discovery, self-review, draft exclusion,
+CSRF/origin, consumed code rejection, stale versions, approval and rejection,
+ineligible candidate denial, review records and role non-escalation.
