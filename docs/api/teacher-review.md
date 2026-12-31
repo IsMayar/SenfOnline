@@ -8,16 +8,16 @@ The reviewer must have a current active MFA-bound web session, ADMIN role and
 
 Backend prefix: `/api/v1/auth/web/admin/teacher-applications`.
 Browser access cookie only; mutations also require exact HTTPS Origin and CSRF token.
-No native admin route, Next.js proxy route, or UI is exposed yet.
+No native admin route is exposed. Phase 2.6 adds a separately flagged web proxy and UI.
 
 | Method | Route suffix | Result |
 | --- | --- | --- |
-| GET | (none) | Pending submission summaries, paginated |
+| GET | (none) | Submitted or decided summaries, paginated |
 | GET | /{id} | Submitted or decided application and decision reason |
 | POST | /{id}/decision | Atomically approve or reject a submitted version |
 
 Queue accepts limit (1–100, default 25) and offset (0–10000, default 0),
-ordered by submitted time and ID. Returns items and nextOffset or null.
+and status (SUBMITTED default, APPROVED, REJECTED), ordered by submitted time and ID. Returns items with status and nextOffset or null.
 Drafts, withdrawn applications, non-synthetic records and self-review are excluded.
 This queue is a bounded offset-based staging view, not a stable snapshot.
 
@@ -34,3 +34,13 @@ reason. The decision, application update, fresh TOTP consumption and security
 audit event are atomic. The applicant's private GET now includes decisionCode.
 No role, learning eligibility, public profile or teaching authorization changes.
 Rate limits: 12 decisions per administrator and 60 per observed source per ten minutes.
+
+## Phase 2.6 web administration
+
+Set `SENF_WEB_TEACHER_ADMIN_ENABLED=true` only in isolated HTTPS synthetic test
+environments, alongside the existing web authentication and teacher flags.
+`/admin/sign-in` requires an existing enrolled administrator's password and TOTP.
+`/admin/teacher-applications` lists submissions and decisions; the UUID detail
+page exposes separate review and activation actions. Backend role, permission,
+fresh MFA, CSRF and version checks remain authoritative. Codes are not persisted
+in browser storage. Public teacher publication is not enabled.

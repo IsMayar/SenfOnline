@@ -1,0 +1,8 @@
+import { notFound } from 'next/navigation';
+import { AdminTeacherDetail } from '@/features/teacher-admin/screens/AdminTeacherDetail';
+export const dynamic='force-dynamic';
+export default async function Page({params}:{params:Promise<{id:string}>}){
+  if(process.env.SENF_WEB_AUTH_ENABLED!=='true'||process.env.SENF_WEB_TEACHER_ENABLED!=='true'||process.env.SENF_WEB_TEACHER_ADMIN_ENABLED!=='true')notFound();
+  const {id}=await params;if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))notFound();
+  return <AdminTeacherDetail id={id}/>;
+}

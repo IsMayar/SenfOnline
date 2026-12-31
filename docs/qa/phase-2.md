@@ -49,3 +49,14 @@ submission completeness. Manual staging checks: sign in with synthetic eligible
 adult fixtures, create/save/submit/withdraw, verify status and decision reason,
 profile gating, stale edit recovery, narrow/mobile layouts, RTL and theme switching.
 No real accounts, admin UI or payments.
+
+## 2.6 — Protected web administrator UI
+- With default flags, admin routes and proxy requests must return 404.
+- On isolated synthetic HTTPS staging, sign in with a pre-enrolled administrator.
+- Submit an eligible fictional teacher application; check the submitted queue.
+- Approve with a fresh TOTP, verify the approved queue, then activate using a different fresh TOTP.
+- Revoke with a fresh TOTP and valid reason; confirm private profile access disappears.
+- Reject a second application and verify the rejected queue and applicant-visible reason.
+- Check denied non-admin access, stale versions, reused codes and disabled activation.
+- Check English, Dari, Pashto and Arabic, light/dark and narrow layouts.
+- No real teacher onboarding, public profiles, payments or native admin portal.

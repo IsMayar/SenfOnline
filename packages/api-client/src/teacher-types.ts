@@ -12,3 +12,11 @@ export type TeacherProfile = TeacherDraft & {
   activatedAt: string; revokedAt: string | null; revocationReason: string | null;
   stagingOnly: boolean; publicVisible: boolean;
 };
+
+export type TeacherReviewStatus = 'SUBMITTED' | 'APPROVED' | 'REJECTED';
+export type TeacherReviewQueueItem = {id:string; headline:string; version:number; submittedAt:string; status:TeacherReviewStatus};
+export type TeacherReviewQueue = {items:TeacherReviewQueueItem[];nextOffset:number|null};
+export type TeacherReviewDetail = TeacherDraft & {
+  id:string;status:TeacherReviewStatus;version:number;submittedAt:string;decidedAt:string|null;decisionCode:string|null;stagingOnly:boolean;
+};
+export type TeacherActivation = {applicationId:string;applicationVersion:number;profile:TeacherProfile|null};

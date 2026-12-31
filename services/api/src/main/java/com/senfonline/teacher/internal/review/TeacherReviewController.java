@@ -37,8 +37,9 @@ class TeacherReviewController {
 
     @GetMapping
     ResponseEntity<?> queue(@AuthenticationPrincipal Jwt jwt,
-                            @RequestParam(defaultValue="25") int limit,@RequestParam(defaultValue="0") int offset) {
-        return noStore(service.queue(user(jwt),session(jwt),limit,offset));
+                            @RequestParam(defaultValue="25") int limit,@RequestParam(defaultValue="0") int offset,
+                            @RequestParam(defaultValue="SUBMITTED") TeacherApplicationStatus status) {
+        return noStore(service.queue(user(jwt),session(jwt),limit,offset,status));
     }
     @GetMapping("/{id}")
     ResponseEntity<?> read(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id) {

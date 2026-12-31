@@ -29,19 +29,19 @@ class TeacherReviewService {
         this.jdbc=jdbc; this.tx=tx; this.authorization=authorization; this.limits=limits;
     }
 
-    QueueView queue(UUID actor, UUID session, int limit, int offset) {
-        if (limit < 1 || limit > 100 || offset < 0 || offset > 10000) throw fail(HttpStatus.BAD_REQUEST,"INVALID_PAGE");
+    QueueView queue(UUID actor, UUID session, int limit, int offset, TeacherApplicationStatus filter) {
+        if (limit < 1 || limit > 100 || offset < 0 || offset > 10000 || !Set.of(SUBMITTED, APPROVED, REJECTED).contains(filter)) throw fail(HttpStatus.BAD_REQUEST,"INVALID_PAGE");
         return tx.execute(status -> {
             authorization.lockParticipants(actor, null);
             requireReviewer(actor,session);
             // Read-only identity join limits discovery to reserved synthetic accounts.
             List<QueueItem> rows = jdbc.query("""
-                    SELECT a.id,a.headline,a.version,a.submitted_at FROM teacher_applications a
+                    SELECT a.id,a.headline,a.version,a.submitted_at,a.status FROM teacher_applications a
                     JOIN users u ON u.id=a.applicant_user_id
-                    WHERE a.status='SUBMITTED' AND a.applicant_user_id<>? AND u.email_normalized LIKE '%@example.invalid'
+                    WHERE a.status=? AND a.applicant_user_id<>? AND u.email_normalized LIKE '%@example.invalid'
                     ORDER BY a.submitted_at,a.id LIMIT ? OFFSET ?
                     """,(rs,row) -> new QueueItem(rs.getObject(1,UUID.class),rs.getString(2),rs.getLong(3),
-                    rs.getObject(4,OffsetDateTime.class)),actor,limit+1,offset);
+                    rs.getObject(4,OffsetDateTime.class),TeacherApplicationStatus.valueOf(rs.getString(5))),filter.name(),actor,limit+1,offset);
             boolean more=rows.size()>limit;
             return new QueueView(List.copyOf(rows.subList(0,Math.min(limit,rows.size()))),more && offset+limit<=10000 ? offset+limit : null);
         });
@@ -125,7 +125,7 @@ class TeacherReviewService {
     }
 
     private static ReviewFailure fail(HttpStatus status,String code) { return new ReviewFailure(status,code); }
-    record QueueItem(UUID id,String headline,long version,OffsetDateTime submittedAt) {}
+    record QueueItem(UUID id,String headline,long version,OffsetDateTime submittedAt,TeacherApplicationStatus status) {}
     record QueueView(List<QueueItem> items,Integer nextOffset) {}
     record ReviewView(UUID id,TeacherApplicationStatus status,long version,String headline,String biography,
                       String qualificationsSummary,Integer yearsExperience,List<String> subjects,List<String> languages,
