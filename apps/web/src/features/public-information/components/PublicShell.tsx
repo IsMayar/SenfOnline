@@ -40,21 +40,25 @@ export function PublicFooter() {
  </footer>;
 }
 
-export function PublicShell({children}:{children:ReactNode}) {
+export function PublicShell({children,marketplace=false,active}:{children:ReactNode;marketplace?:boolean;active?:string}) {
  const {locale,theme,t}=usePreferences();
- return <div className="pub-shell" lang="en" dir="ltr">
+ return <div className={'pub-shell'+(marketplace?' market-shell':'')} lang="en" dir="ltr">
   <header className="pub-header"><div className="pub-container pub-header-row">
    <BrandLogo/>
-   <nav aria-label="Main navigation" className="pub-desktop-nav"><Links items={nav}/></nav>
+   <nav aria-label="Main navigation" className="pub-desktop-nav">{nav.map(([label,href])=><Link key={href} href={href} aria-current={active===href?'page':undefined}>{label}</Link>)}</nav>
    <div className="pub-header-actions">
     <details className="pub-preferences"><summary aria-label={t.locale+' / '+t.theme}>{languages.find(x=>x[1]===locale)?.[2]??'EN'}<span className="pub-desktop-chevron"> ⌄</span></summary>
      <div className="pub-menu"><label>{t.locale}<select value={locale} onChange={e=>updatePreferences({locale:e.target.value as Locale})}>{languages.map(([label,value])=><option value={value} key={value}>{label}</option>)}</select></label>
-      <label>{t.theme}<select value={theme} onChange={e=>updatePreferences({theme:e.target.value as Theme})}><option value="SYSTEM">{t.system}</option><option value="LIGHT">{t.light}</option><option value="DARK">{t.dark}</option></select></label></div>
+      <label>{t.theme}<select value={theme} onChange={e=>updatePreferences({theme:e.target.value as Theme})}><option value="SYSTEM">{t.system}</option><option value="LIGHT">{t.light}</option><option value="DARK">{t.dark}</option></select></label>{marketplace&&<Link href="/account">{t.account}</Link>}</div>
     </details>
     <Link className="pub-sign-in" href="/sign-in">Sign in</Link><Link className="pub-button pub-get-started" href="/sign-up">Get started</Link>
-    <details className="pub-mobile-menu"><summary aria-label="Open navigation"><span className="pub-hamburger" aria-hidden="true"/></summary><nav className="pub-menu" aria-label="Mobile navigation"><Links items={nav}/><Link href="/sign-in">Sign in</Link><Link href="/sign-up">Get started</Link></nav></details>
+    <details className="pub-mobile-menu"><summary aria-label="Open navigation"><span className="pub-hamburger" aria-hidden="true"/></summary><nav className="pub-menu" aria-label="Mobile navigation"><Links items={nav}/><Link href="/sign-in">Sign in</Link><Link href="/sign-up">Get started</Link>{marketplace&&<Link href="/account">{t.account}</Link>}</nav></details>
    </div>
   </div></header>
-  <main className="pub-main">{children}</main><PublicFooter/>
+  <main className="pub-main">{children}</main>{marketplace?<MarketplaceFooter/>:<PublicFooter/>}
  </div>;
+}
+
+function MarketplaceFooter(){
+ return <footer className="pub-footer market-footer"><div className="pub-container"><div className="pub-footer-grid"><div className="pub-footer-brand"><BrandLogo/><p>Learning, wherever you are.</p></div><div><h2>Learn</h2><Links items={nav.slice(1)}/></div><div><h2>Teach</h2><Links items={groups[1][1]}/></div><div><h2>Company</h2><Links items={[[ 'About us','/about-us'],['Help center','/help-center'],['Privacy & terms','/privacy-policy']]}/></div></div><div className="pub-footer-mobile"><BrandLogo/><p><Links items={[[ 'Explore courses','/explore-courses'],['Find teachers','/find-teachers'],['Help center','/help-center']]}/></p><p><LanguageLinks/></p></div><div className="pub-footer-bottom"><span>© 2026 SenfOnline</span><span className="pub-footer-languages"><LanguageLinks/></span><Link className="market-mobile-policy" href="/privacy-policy">Privacy & terms</Link></div></div></footer>;
 }

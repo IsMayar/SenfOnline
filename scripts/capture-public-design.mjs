@@ -16,7 +16,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let ws;
 let spawnError;
 browser.once('error',e=>{spawnError=e;});
-const targets=[
+const core=process.env.SENF_VISUAL_CORE==='1';
+const informationTargets=[
  ['01_About_Us','/about-us',1720,1974,'Learning without'],
  ['02_Contact_Us','/contact-us',1494,1727,'Contact us'],
  ['03_Contact_Sent','/contact-sent',1094,1080,'Message sent'],
@@ -31,9 +32,22 @@ const targets=[
  ['12_Server_Error','/server-error',1120,1120,'Something went wrong'],
  ['13_Maintenance','/maintenance',1120,1120,'We’ll be back soon']
 ];
+const coreTargets=[
+ ['Homepage','/design-preview/home',2534,3820,'Your classroom.'],
+ ['Explore_Courses','/design-preview/explore-courses',1834,2634,'Explore live courses'],
+ ['Find_Teachers','/design-preview/find-teachers',2000,2394,'Find your teacher'],
+ ['Subject_Categories','/design-preview/subjects',1960,2494,'Explore subjects'],
+ ['Course_Details','/design-preview/course-group',2056,2659,'English for Beginners'],
+ ['Course_Details_Private','/design-preview/course-private',2056,2744,'Personal Mathematics Tutoring'],
+ ['Teacher_Profile','/design-preview/teacher-private',1840,2238,'Omar K.'],
+ ['Teacher_Profile_Group','/design-preview/teacher-group',1840,2151,'Ahmad R.'],
+ ['Become_a_Teacher','/design-preview/become-a-teacher',2827,4040,'Share what you know.'],
+ ['Subject_Category_Languages','/design-preview/languages',1627,2050,'Languages'],
+];
+const targets=core?coreTargets:informationTargets;
 try {
  let port;
- for(let i=0;i<100;i++){
+ for(let i=0;i<300;i++){
   if(spawnError)throw spawnError;
   try{port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];break;}catch{await sleep(100);}
  }
@@ -82,7 +96,7 @@ try {
   }
  }
  await writeFile(join(output,'metrics.json'),JSON.stringify(metrics,null,2));
- assert.equal(metrics.length,52);
+ assert.equal(metrics.length,targets.length*4);
 }finally{
  ws?.close();
  browser.kill();
