@@ -11,6 +11,11 @@ permissions:
   contents: read
 jobs:
   capture:
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [Desktop, Mobile]
+        theme: [Light, Dark]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,13 +34,15 @@ jobs:
           done
           cat /tmp/senf-teacher-web.log
           exit 1
-      - name: Capture the 132 reference variants
+      - name: Capture the 33 reference screens
         env:
           SENF_VISUAL_OUTPUT: teacher-design-screenshots
+          SENF_VISUAL_DEVICE: ${{ matrix.device }}
+          SENF_VISUAL_THEME: ${{ matrix.theme }}
         run: node scripts/capture-teacher-design.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: teacher-design-screenshots
+          name: teacher-design-screenshots-${{ matrix.device }}-${{ matrix.theme }}
           path: teacher-design-screenshots/
           retention-days: 14

@@ -272,7 +272,10 @@ try {
  await call('Runtime.enable');
  await mkdir(output,{recursive:true});
  const metrics=[];
- for(const [device,width] of [['Desktop',1920],['Mobile',520]])for(const theme of ['Light','Dark']){
+ const devices=[['Desktop',1920],['Mobile',520]].filter(([name])=>!process.env.SENF_VISUAL_DEVICE||name===process.env.SENF_VISUAL_DEVICE);
+ const themes=['Light','Dark'].filter(name=>!process.env.SENF_VISUAL_THEME||name===process.env.SENF_VISUAL_THEME);
+ assert.ok(devices.length&&themes.length,'Invalid requested visual variant');
+ for(const [device,width] of devices)for(const theme of themes){
   await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:theme.toLowerCase()}]});
   // Start from a fresh origin so no previous theme preference leaks into the screenshots.
   await call('Page.navigate',{url:origin});
@@ -300,7 +303,7 @@ try {
   }
  }
  await writeFile(join(output,'metrics.json'),JSON.stringify(metrics,null,2));
- assert.equal(metrics.length,targets.length*4);
+ assert.equal(metrics.length,targets.length*devices.length*themes.length);
 }finally{
  ws?.close();
  browser.kill();
