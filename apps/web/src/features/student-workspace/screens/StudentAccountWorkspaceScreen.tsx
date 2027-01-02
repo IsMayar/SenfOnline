@@ -1,0 +1,26 @@
+'use client';
+import { useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { usePreferences } from '@/features/preferences/state/preferences-store';
+import { StudentShell, StudentHeading, StudentCard, StudentIcon } from '../components/StudentShell';
+import { type StudentView } from '../lib/student-design';
+type Props={name:string;profile:ReactNode;preferences:ReactNode;security:ReactNode;teacherEntry:ReactNode;onSignOut:()=>void;busy:boolean;error:string;message:string;timeZone:string;discoveryEnabled:boolean};
+const names:Partial<Record<StudentView,[string,string]>>={
+ 'my-courses':['My courses','Your enrolled live group courses and progress.'],'private-lessons':['Private lessons','Manage your bookings and private learning.'],calendar:['Class calendar','Your scheduled live classes.'],recordings:['Session recordings','Consented live-session replays shared with you.'],messages:['Messages','Contact your teacher about your enrolled classes.'],favorites:['Saved teachers & courses','Return to the teachers and live courses you like.'],notifications:['Notifications','Stay up to date with your learning.'],profile:['My profile','Manage your SenfOnline student account.'],preferences:['Preferences','Manage your SenfOnline student account.'],security:['Account & security','Manage your SenfOnline student account.'],support:['Help & support','Get help with your account, learning or safety.'],'workspace-menu':['Workspace menu','Manage your learning and account.']
+};
+export function StudentAccountWorkspace({name,profile,preferences,security,teacherEntry,onSignOut,busy,error,message,timeZone,discoveryEnabled}:Props){
+ const [view,setView]=useState<StudentView>('dashboard');const {t,locale}=usePreferences();
+ const open=(v:StudentView)=>setView(v);
+ const explore=discoveryEnabled?<Link className="student-btn" href="/explore-courses">Explore courses</Link>:<Link className="student-btn outline" href="/">Browse SenfOnline</Link>;
+ const displayDate=(()=>{try{return new Intl.DateTimeFormat(locale,{weekday:'long',month:'long',day:'numeric',timeZone}).format(new Date())+' · '+timeZone;}catch{return timeZone;}})();
+ const unavailable=<StudentCard className="student-empty"><StudentIcon name="book"/><h2>{t.unavailable}</h2><p>This feature is not connected yet.</p>{explore}</StudentCard>;
+ const isSettings=['profile','preferences','security'].includes(view);
+ return <StudentShell name={name} view={view} discoveryEnabled={discoveryEnabled} onNavigate={open}>
+ {view==='dashboard'?<><StudentHeading title={'Welcome back, '+name.split(' ')[0]+'!'} subtitle={displayDate}/><div className="student-stats">{[['Active courses','book'],['Private lessons','user'],['Upcoming classes','calendar'],['Shared recordings','play']].map(([label,icon])=><StudentCard className="student-stat" key={label}><strong><StudentIcon name={icon}/>—</strong><p>{label}</p></StudentCard>)}</div><div className="student-dashboard-grid"><div><section className="student-next"><div><b>Next live class</b><h2>Start learning</h2><p>Live class scheduling is not connected yet.</p>{explore}</div></section><div className="student-section-title"><h2>Upcoming classes</h2><button onClick={()=>open('calendar')}>Calendar →</button></div>{unavailable}</div><div><StudentCard className="student-chart"><h3>Live learning · minutes</h3><p>Learning activity is not available yet.</p></StudentCard><div className="student-section-title"><h2>Continue learning</h2><button onClick={()=>open('my-courses')}>View all →</button></div><StudentCard><p>Your learning activity will appear here when available.</p>{explore}</StudentCard></div></div>{teacherEntry}</>:<>
+ <StudentHeading title={names[view]?.[0]??'Student workspace'} subtitle={names[view]?.[1]??''}/>
+ {isSettings&&<div className="student-tabs settings">{(['profile','preferences','security'] as const).map((v,i)=><button type="button" key={v} aria-pressed={view===v} onClick={()=>open(v)}>{[t.profile,'Preferences',t.security][i]}</button>)}</div>}
+ {error&&<p className="error" role="alert">{error}</p>}{message&&<p className="notice" role="status">{message}</p>}
+ {isSettings?<div className="student-form-width">{view==='profile'?profile:view==='preferences'?preferences:security}</div>:view==='workspace-menu'?<div className="student-menu-grid"><div className="student-stack">{(['private-lessons','recordings','favorites','notifications','profile','support'] as StudentView[]).map(v=><button className="student-card student-menu-link" key={v} onClick={()=>open(v)}>{names[v]?.[0]}<span>→</span></button>)}<button className="student-btn outline" disabled={busy} onClick={onSignOut}>{t.signOut}</button></div>{teacherEntry}</div>:view==='support'?<div className="student-stack">{[['Help center','Browse answers and guides for live learning.','help','/help-center'],['Contact support','Ask about your class or a technical issue.','message','/contact-us'],['Report a safety concern','Report inappropriate conduct or privacy concerns.','lock','/contact-us']].map(([title,desc,icon,path])=><StudentCard className="student-notification" key={title}><StudentIcon name={icon}/><div><h3>{title}</h3><p>{desc}</p><Link href={path}>Open →</Link></div></StudentCard>)}</div>:unavailable}
+ </>}
+ </StudentShell>;
+}
