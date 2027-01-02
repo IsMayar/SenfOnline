@@ -2,17 +2,17 @@ import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'expo-router';
 import { auth } from '@/lib/api/native-api-client';
 import { rememberEmail, rememberedEmail } from '../lib/remembered-email';
-import { Button, Field, Label } from '@/components/ui';
-import { Screen } from '@/components/layout/Screen';
+import { Text, View } from 'react-native';
+import { NativeAuthLayout, NativeAuthHeading, NativeAuthField, NativeAuthButton, NativeAuthLink } from '../components/NativeAuthLayout';
 import { errorMessage } from '@/lib/api/api-error-message';
 import { recoveryFlow } from '../lib/recovery-flow';
 import { usePreferences } from '@/features/preferences/providers/PreferencesProvider';
 
-type Flow = 'sign-in' | 'sign-up' | 'verify-email' | 'forgot-password' | 'verify-recovery-token' | 'reset-password';
-export function AuthScreen({ flow }: { flow: Flow }) {
+export type Flow = 'sign-in' | 'sign-up' | 'verify-email' | 'forgot-password' | 'verify-recovery-token' | 'reset-password';
+export function AuthScreen({ flow, preview = false }: { flow: Flow; preview?: boolean }) {
   const router = useRouter();
-  const { t, locale } = usePreferences();
-  const [email, setEmail] = useState(rememberedEmail);
+  const { t, locale, colors, rtl, dark } = usePreferences();
+  const [email, setEmail] = useState(() => preview ? '' : rememberedEmail());
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -22,11 +22,14 @@ export function AuthScreen({ flow }: { flow: Flow }) {
   const [message, setMessage] = useState('');
   const [done, setDone] = useState(false);
   const signup = flow === 'sign-up', signin = flow === 'sign-in', verify = flow === 'verify-email', forgot = flow === 'forgot-password', reset = flow === 'reset-password', recovery = flow === 'verify-recovery-token';
-  const canReset = !reset || done || recoveryFlow.getToken() !== null;
+  const canReset = preview || !reset || done || recoveryFlow.getToken() !== null;
   useEffect(() => { if (!canReset) router.replace('/verify-recovery-token'); }, [canReset, router]);
-  const title = signup ? t.create : signin ? t.welcome : verify ? t.verify : forgot ? t.forgotTitle : recovery ? t.verifyRecovery : t.newPassword;
-  const subtitle = signup ? t.registerSub : signin ? t.signInSub : verify ? t.verifySub : forgot ? t.forgotSub : recovery ? t.verifyRecoverySub : t.resetSub;
+  const english = locale === 'en';
+  const title = signup ? t.create : signin ? t.welcome : verify || recovery ? english ? 'Check your email' : verify ? t.verify : t.verifyRecovery : forgot ? t.forgotTitle : english ? 'Set a new password' : t.newPassword;
+  const header = signup ? t.create : signin ? t.signIn : verify ? t.verify : forgot ? t.reset : recovery ? t.recovery : t.newPassword;
+  const subtitle = signup ? t.registerSub : signin ? english ? 'Sign in to access your classes.' : t.signInSub : verify ? t.verifySub : forgot ? t.forgotSub : recovery ? t.verifyRecoverySub : t.resetSub;
   async function run(task: () => Promise<void>) {
+    if (preview) { setMessage('Design preview only. No account request was sent.'); return; }
     if (lock.current) return;
     lock.current = true; setBusy(true); setMessage('');
     try { await task(); } catch (e) { setMessage(errorMessage(e, t)); }
@@ -46,22 +49,41 @@ export function AuthScreen({ flow }: { flow: Flow }) {
       if (reset) { const verified = recoveryFlow.getToken(); if (!verified) { router.replace('/verify-recovery-token'); return; } await auth.reset(verified, password); recoveryFlow.clear(); setToken(''); setPassword(''); setConfirm(''); setMessage(t.resetDone); setDone(true); }
     });
   }
-  return <Screen>
-    <Label heading>{title}</Label><Label muted>{subtitle}</Label>
-    {!auth.enabled ? <Label>{t.unavailable}</Label> : !done && canReset && <>
-      {signup && <Field label={t.name} value={name} onChangeText={setName} maxLength={120} editable={!busy} />}
-      {(signin || signup || forgot) && <Field label={t.email} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} maxLength={320} editable={!busy} />}
-      {(verify || recovery) && <><Field label={verify ? t.token : t.recovery} value={token} onChangeText={setToken} autoCapitalize="none" autoCorrect={false} maxLength={100} editable={!busy} /><Label muted>{t.codeHint}</Label></>}
-      {(signin || signup || reset) && <Field label={reset ? t.newPassword : t.password} value={password} onChangeText={setPassword} secureTextEntry maxLength={128} autoCapitalize="none" autoCorrect={false} editable={!busy} />}
-      {(signup || reset) && <><Field label={t.confirm} value={confirm} onChangeText={setConfirm} secureTextEntry maxLength={128} editable={!busy} /><Label muted>{t.passwordHint}</Label></>}
-      <Button title={busy ? t.busy : signup ? t.create : signin ? t.signIn : verify ? t.verify : forgot ? t.send : recovery ? t.continueRecovery : t.reset} onPress={submit} disabled={busy} />
-      {verify && rememberedEmail() !== '' && <Button secondary title={t.resend} disabled={busy} onPress={() => void run(async () => { await auth.resend(rememberedEmail()); setMessage(t.emailSent); })} />}
-    </>}
-    {!!message && <Label>{message}</Label>}
-    {signin && <><Button secondary title={t.forgot} disabled={busy} onPress={() => router.push('/forgot-password')} /><Button secondary title={t.create} disabled={busy} onPress={() => router.push('/sign-up')} /><Button secondary title={t.verify} disabled={busy} onPress={() => router.push('/verify-email')} /></>}
-    {(recovery || reset) && !done && <Button secondary title={t.forgotTitle} disabled={busy} onPress={() => { recoveryFlow.clear(); router.replace('/forgot-password'); }} />}
-    {reset && !done && <Button secondary title={t.verifyRecovery} disabled={busy} onPress={() => { recoveryFlow.clear(); router.replace('/verify-recovery-token'); }} />}
-    {!signin && <Button secondary title={t.backSignIn} disabled={busy} onPress={() => { if (recovery || reset) recoveryFlow.clear(); router.replace('/sign-in'); }} />}
-    <Button secondary title={t.back} disabled={busy} onPress={() => { if (recovery || reset) recoveryFlow.clear(); router.replace('/'); }} />
-  </Screen>;
+  function navigate(target: Flow, replace = false) {
+    if (preview) {
+      router.replace({ pathname: '/native-auth-preview/[screen]', params: { screen: target, theme: dark ? 'dark' : 'light' } });
+      return;
+    }
+    const path = ('/' + target) as '/sign-in' | '/sign-up' | '/verify-email' | '/forgot-password' | '/verify-recovery-token' | '/reset-password';
+    if (replace) router.replace(path); else router.push(path);
+  }
+  function back() {
+    if (busy) return;
+    if (preview) { router.replace('/'); return; }
+    if (recovery || reset) recoveryFlow.clear();
+    if (router.canGoBack()) router.back();
+    else router.replace(signin ? '/account' : '/sign-in');
+  }
+  const mask = email.replace(/^(.)([^@]*)(@.*)$/, '$1•••$3');
+  const placeholder = (value: string) => english ? value : undefined;
+  return <NativeAuthLayout title={header} onBack={back} logo={signin}>
+    <NativeAuthHeading title={title} subtitle={subtitle} />
+    {(verify || recovery) && !!mask && <Text style={{ color: colors.text, fontSize: 14, marginBottom: 14, textAlign: rtl ? 'right' : 'left' }}>{mask}</Text>}
+    {!auth.enabled && !preview ? <Text style={{ color: colors.text }}>{t.unavailable}</Text> : !done && canReset && <View style={{ gap: 10 }}>
+      {signup && <NativeAuthField label={t.name} placeholder={placeholder('Enter full name')} value={name} onChangeText={setName} maxLength={120} editable={!busy} />}
+      {(signin || signup || forgot) && <NativeAuthField label={t.email} placeholder={placeholder('Enter your email')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} maxLength={320} editable={!busy} />}
+      {(verify || recovery) && <><NativeAuthField label={verify ? t.token : t.recovery} placeholder={placeholder('Paste token from email')} value={token} onChangeText={setToken} autoCapitalize="none" autoCorrect={false} maxLength={100} editable={!busy} /><Text style={{ color: colors.secondaryText, fontSize: 12 }}>{t.codeHint}</Text></>}
+      {(signin || signup || reset) && <NativeAuthField key={flow+'-password'} label={reset ? t.newPassword : t.password} placeholder={placeholder(signup ? 'Create password' : 'Enter password')} value={password} onChangeText={setPassword} secret maxLength={128} autoCapitalize="none" autoCorrect={false} editable={!busy} />}
+      {signin && <NativeAuthLink end title={t.forgot} disabled={busy} onPress={() => navigate('forgot-password')} />}
+      {(signup || reset) && <><NativeAuthField key={flow+'-confirm'} label={t.confirm} placeholder={placeholder('Re-enter password')} value={confirm} onChangeText={setConfirm} secret maxLength={128} editable={!busy} /><Text style={{ color: colors.secondaryText, fontSize: 12 }}>{t.passwordHint}</Text></>}
+      <NativeAuthButton title={busy ? t.busy : signup ? t.create : signin ? t.signIn : verify ? t.verify : forgot ? t.send : recovery ? t.continueRecovery : english ? 'Save new password' : t.reset} onPress={submit} disabled={busy} />
+      {(verify || recovery) && (preview || rememberedEmail() !== '') && <NativeAuthLink title={t.resend} disabled={busy} onPress={() => void run(async () => { if (verify) await auth.resend(rememberedEmail()); else await auth.forgot(rememberedEmail()); setToken(''); setMessage(t.emailSent); })} />}
+    </View>}
+    {!!message && <Text accessibilityLiveRegion="polite" style={{ color: colors.text, fontSize: 14, marginTop: 12, textAlign: rtl ? 'right' : 'left' }}>{message}</Text>}
+    {signin && <View style={{ marginTop: 8 }}><NativeAuthLink title={t.newHere + ' ' + t.create} disabled={busy} onPress={() => navigate('sign-up')} />{message !== '' && !preview && <NativeAuthLink title={t.verify} disabled={busy} onPress={() => navigate('verify-email')} />}</View>}
+    {signup && <NativeAuthLink title={t.already + ' ' + t.signIn} disabled={busy} onPress={() => navigate('sign-in', true)} />}
+    {done && <NativeAuthLink title={t.backSignIn} onPress={() => navigate('sign-in', true)} />}
+    {!done && (verify || recovery) && <NativeAuthLink title={verify ? t.backSignIn : t.forgotTitle} disabled={busy} onPress={() => { if (!preview) recoveryFlow.clear(); navigate(verify ? 'sign-in' : 'forgot-password', true); }} />}
+    {!preview && <Text style={{ color: colors.secondaryText, fontSize: 11, marginTop: 'auto', paddingTop: 24 }}>{t.stage}</Text>}
+  </NativeAuthLayout>;
 }
