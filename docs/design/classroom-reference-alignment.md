@@ -13,3 +13,7 @@ This is a development-only, English-language visual implementation, not a produc
 ## Validation
 
 Run `pnpm --filter @senfonline/web typecheck` and `pnpm --filter @senfonline/web test`. Use the Classroom design visual capture workflow to inspect screenshots. The visual capture verifies route readiness and horizontal overflow; it does not assert pixel equality.
+
+### System-theme and viewport regression correction
+
+The classroom resolves dark palettes for both explicit DARK and SYSTEM with a dark system preference, matching the shared foreground and logo rules. Live classroom controls remain in the viewport at shorter desktop and mobile heights; panel content can scroll independently. Portrait assets exclude the reference UI's baked-in microphone indicators so the live controls draw them only once. Visual CI checks reference captures plus SYSTEM theme, compact desktop/mobile dimensions, readable foreground/surface pairing, logo visibility and toolbar bounds.

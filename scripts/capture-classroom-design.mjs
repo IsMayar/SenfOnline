@@ -349,13 +349,44 @@ try {
    }
    assert.ok(ready,'Page not ready: '+path+' '+theme);
    await evaluate('document.fonts.ready.then(()=>Promise.all([...document.images].map(i=>i.decode().catch(()=>{})))).then(()=>true)');
-   const info=await evaluate('({width:document.documentElement.scrollWidth,height:document.documentElement.scrollHeight,viewport:innerWidth,footer:document.querySelector(".student-bottom")?.getBoundingClientRect().top,heading:document.querySelector("h1")?.textContent,background:getComputedStyle(document.querySelector(".cl-shell")).backgroundColor})');
+   const info=await evaluate('({width:document.documentElement.scrollWidth,height:document.documentElement.scrollHeight,viewport:innerWidth,footer:document.querySelector(".cl-toolbar")?.getBoundingClientRect().bottom,heading:document.querySelector("h1")?.textContent,background:getComputedStyle(document.querySelector(".cl-shell")).backgroundColor})');
    assert.ok(info.width<=width+1,'Horizontal overflow: '+path+' '+device+' '+JSON.stringify(info));
+   if(info.footer!==undefined)assert.ok(info.footer<=height+1 && info.height<=height+1,'Live classroom must fit the viewport: '+path+' '+device+' '+JSON.stringify(info));
    const shot=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip:{x:0,y:0,width,height:Math.max(height,info.height),scale:1}});
    const file='SenfOnline_'+'Classroom'+'_'+device+'_'+theme+'_'+filename+'.png';
    await writeFile(join(output,file),Buffer.from(shot.data,'base64'));
    metrics.push({file,referenceHeight:height,...info});
    console.log(file,info.height);
+  }
+ }
+ // Regression coverage for real browser window sizes and SYSTEM preference.
+ for(const [device,width,height] of [['Desktop',1920,838],['Mobile',390,780]].filter(([name])=>devices.some(([d])=>d===name))){
+  for(const theme of themes){
+   const appearance=theme.toLowerCase();
+   await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:appearance}]});
+   await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+   await evaluate("localStorage.setItem('senfonline.preferences',JSON.stringify({locale:'en',theme:'SYSTEM'}))");
+   for(const screen of ['teacher-group-lobby','teacher-group-class','recording-consent','class-chat','teacher-whiteboard','teacher-summary']){
+    await call('Page.navigate',{url:origin+'/classroom-design-preview/'+screen});
+    let ready=false;
+    for(let i=0;i<180;i++){
+     try{ready=await evaluate('document.readyState === "complete" && document.querySelector("[data-classroom-screen]")?.dataset.classroomScreen === '+JSON.stringify(screen)+' && document.documentElement.dataset.theme === "system"');}catch{}
+     if(ready)break;
+     await sleep(125);
+    }
+    assert.ok(ready,'System-theme route did not load: '+screen);
+    const state=await evaluate('(()=>{const shell=document.querySelector(".cl-shell"),header=document.querySelector(".cl-header"),toolbar=document.querySelector(".cl-toolbar"),modal=document.querySelector(".cl-modal");return {background:getComputedStyle(shell).backgroundColor,text:getComputedStyle(shell).color,surface:getComputedStyle(header).backgroundColor,modal:modal&&getComputedStyle(modal).backgroundColor,lightLogo:getComputedStyle(header.querySelector(".logo-light")).display,darkLogo:getComputedStyle(header.querySelector(".logo-dark")).display,toolbar:toolbar?.getBoundingClientRect().bottom,height:document.documentElement.scrollHeight,width:document.documentElement.scrollWidth}})()');
+    const dark=theme==='Dark',expectedBg=dark?'rgb(13, 25, 40)':'rgb(255, 255, 255)',expectedSurface=dark?'rgb(19, 43, 64)':'rgb(255, 255, 255)',expectedText=dark?'rgb(241, 245, 249)':'rgb(16, 42, 67)';
+    assert.equal(state.background,expectedBg,screen+' system '+theme+' background');
+    assert.equal(state.surface,expectedSurface,screen+' system '+theme+' header');
+    assert.equal(state.text,expectedText,screen+' system '+theme+' text');
+    if(state.modal)assert.equal(state.modal,expectedSurface,screen+' system '+theme+' dialog');
+    assert.equal(dark?state.lightLogo:state.darkLogo,'none',screen+' hidden logo');
+    assert.notEqual(dark?state.darkLogo:state.lightLogo,'none',screen+' visible logo');
+    assert.ok(state.width<=width+1,screen+' horizontal overflow');
+    if(state.toolbar!==undefined)assert.ok(state.toolbar<=height+1&&state.height<=height+1,screen+' controls must fit the viewport');
+   }
+   console.log('System theme and viewport regression passed:',device,theme);
   }
  }
  await writeFile(join(output,'metrics.json'),JSON.stringify(metrics,null,2));
