@@ -17,6 +17,7 @@ let ws;
 let spawnError;
 browser.once('error',e=>{spawnError=e;});
 const core=process.env.SENF_VISUAL_CORE==='1';
+const authDesign=process.env.SENF_VISUAL_AUTH==='1';
 const informationTargets=[
  ['01_About_Us','/about-us',1720,1974,'Learning without'],
  ['02_Contact_Us','/contact-us',1494,1727,'Contact us'],
@@ -44,7 +45,14 @@ const coreTargets=[
  ['Become_a_Teacher','/design-preview/become-a-teacher',2827,4040,'Share what you know.'],
  ['Subject_Category_Languages','/design-preview/languages',1627,2050,'Languages'],
 ];
-const targets=core?coreTargets:informationTargets;
+const authTargets=[
+ ['01_Sign_In','sign-in','Welcome back'],['02_Student_Registration','student-registration','Create an account'],['03_Teacher_Registration','teacher-registration','Create an account'],
+ ['04_Verify_Email','verify-email','Verify your email'],['05_Forgot_Password','forgot-password','Forgot your password?'],['06_Recovery_Code','recovery-code','Enter recovery code'],
+ ['07_Reset_Password','reset-password','Create a new password'],['08_Guardian_Path','guardian','Parent or guardian required'],
+ ['09_Teacher_Profile','profile','Teaching profile'],['10_Teacher_Background','background','Teaching background'],['11_Review_Application','review','Review application'],
+ ['12_Pending_Approval','pending','Application submitted'],['13_Changes_Requested','changes','Changes requested'],['14_Approved','approved','You’re approved!'],['15_Not_Approved','rejected','Application not approved']
+].map(([name,screen,heading])=>[name,'/auth-design-preview/'+screen,1200,1200,heading]);
+const targets=authDesign?authTargets:core?coreTargets:informationTargets;
 try {
  let port;
  for(let i=0;i<300;i++){
@@ -86,10 +94,10 @@ try {
    }
    assert.ok(ready,'Page not ready: '+path+' '+theme);
    await evaluate('document.fonts.ready.then(()=>Promise.all([...document.images].map(i=>i.decode().catch(()=>{})))).then(()=>true)');
-   const info=await evaluate('({width:document.documentElement.scrollWidth,height:document.documentElement.scrollHeight,viewport:innerWidth,footer:document.querySelector(".pub-footer")?.getBoundingClientRect().top,heading:document.querySelector("h1")?.textContent,background:getComputedStyle(document.querySelector(".pub-shell")).backgroundColor})');
+   const info=await evaluate('({width:document.documentElement.scrollWidth,height:document.documentElement.scrollHeight,viewport:innerWidth,footer:document.querySelector(".pub-footer,.auth-footer")?.getBoundingClientRect().top,heading:document.querySelector("h1")?.textContent,background:getComputedStyle(document.querySelector(".pub-shell,.auth-shell")).backgroundColor})');
    assert.ok(info.width<=width+1,'Horizontal overflow: '+path+' '+device+' '+JSON.stringify(info));
    const shot=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip:{x:0,y:0,width,height:Math.max(height,info.height),scale:1}});
-   const file='SenfOnline_Public_'+device+'_'+theme+'_'+filename+'.png';
+   const file='SenfOnline_'+(authDesign?'Authentication':'Public')+'_'+device+'_'+theme+'_'+filename+'.png';
    await writeFile(join(output,file),Buffer.from(shot.data,'base64'));
    metrics.push({file,referenceHeight:height,...info});
    console.log(file,info.height);
