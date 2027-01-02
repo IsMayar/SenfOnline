@@ -1,0 +1,48 @@
+name: Admin design visual capture
+on:
+  pull_request:
+    paths:
+      - 'apps/web/src/styles/admin-dashboard.css'
+      - 'apps/web/src/app/(admin)/admin-design-preview/**'
+      - 'apps/web/src/features/admin-workspace/**'
+      - 'scripts/capture-admin-design.mjs'
+      - '.github/workflows/admin-design-visual.yml'
+permissions:
+  contents: read
+jobs:
+  capture:
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [Desktop, Mobile]
+        theme: [Light, Dark]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start development preview
+        run: |
+          pnpm --filter @senfonline/web dev --hostname 127.0.0.1 > /tmp/senf-admin-web.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3000/admin-design-preview/dashboard > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/senf-admin-web.log
+          exit 1
+      - name: Capture the 40 reference screens
+        env:
+          SENF_VISUAL_OUTPUT: admin-design-screenshots
+          SENF_VISUAL_DEVICE: ${{ matrix.device }}
+          SENF_VISUAL_THEME: ${{ matrix.theme }}
+        run: node scripts/capture-admin-design.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: admin-design-screenshots-${{ matrix.device }}-${{ matrix.theme }}
+          path: admin-design-screenshots/
+          retention-days: 14

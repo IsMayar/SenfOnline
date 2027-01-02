@@ -4,15 +4,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { TeacherActivation, TeacherReviewDetail } from '@senfonline/api-client';
 import { teacherAdminCopy, teacherCopy } from '@senfonline/i18n';
-import { BrandLogo } from '@/components/brand/BrandLogo';
-import { PreferencesControls } from '@/features/preferences/components/PreferencesControls';
+import { AdminShell, AdminHeading } from '@/features/admin-workspace/components/AdminShell';
 import { usePreferences } from '@/features/preferences/state/preferences-store';
 import { auth, WebApiError } from '@/lib/api/web-api-client';
 import { errorMessage } from '@/lib/api/api-error-message';
 import { adminTeacher } from '../api/teacher-administration-client';
 import { availableActions, validAction, reviewReasons, revokeReasons, type AdminAction } from '../lib/review-actions';
 
-export function AdminTeacherDetailScreen({id}:{id:string}){
+export function AdminTeacherDetailScreen({id,coursesEnabled=false}:{id:string;coursesEnabled?:boolean}){
   const {locale,t}=usePreferences(),c=teacherAdminCopy[locale],teach=teacherCopy[locale],router=useRouter();
   const [detail,setDetail]=useState<TeacherReviewDetail|null>(null),[activation,setActivation]=useState<TeacherActivation|null>(null);
   const [error,setError]=useState(''),[message,setMessage]=useState(''),[loading,setLoading]=useState(true);
@@ -75,10 +74,9 @@ export function AdminTeacherDetailScreen({id}:{id:string}){
   }
   const fields=detail?[[teach.headline,detail.headline],[teach.biography,detail.biography],[teach.qualifications,detail.qualificationsSummary],[teach.experience,detail.yearsExperience],[teach.subjects,detail.subjects.join(', ')],[teach.languages,detail.languages.join(', ')]]: [];
   const profile=activation?.profile;
-  return <main className="account-shell">
-    <header className="site-header"><BrandLogo/><PreferencesControls/><Link className="secondary" href="/admin/teacher-applications">{c.back}</Link></header>
+  return <AdminShell view="application-review" coursesEnabled={coursesEnabled}>
     <div className="teacher-content">
-      <header className="teacher-heading"><h1>{c.view}</h1><p>{c.staging}</p></header>
+      <AdminHeading title={c.view} subtitle={c.staging} back={<Link href="/admin/teacher-applications">← {c.back}</Link>}/>
       <button className="secondary" disabled={busy||loading} onClick={reload}>{c.reload}</button>
       {loading&&<p role="status">{t.checking}</p>}
       {error&&<p className="error" role="alert">{error}</p>}
@@ -105,5 +103,5 @@ export function AdminTeacherDetailScreen({id}:{id:string}){
         </fieldset></form>}
       </section>}</>}
     </div>
-  </main>;
+  </AdminShell>;
 }
