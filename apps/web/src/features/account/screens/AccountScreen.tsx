@@ -7,12 +7,14 @@ import { auth, WebApiError, type Account, type Profile, type Session } from '@/l
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { errorMessage } from '@/lib/api/api-error-message';
 import { PasswordField } from '@/features/auth/components/PasswordField';
+import { TeacherAccountWorkspace } from '@/features/teacher-workspace/screens/TeacherAccountWorkspaceScreen';
+import { type TeacherView } from '@/features/teacher-workspace/lib/teacher-design';
 import { StudentAccountWorkspace } from '@/features/student-workspace/screens/StudentAccountWorkspaceScreen';
 import { StudentCard } from '@/features/student-workspace/components/StudentShell';
 import { PreferencesControls } from '@/features/preferences/components/PreferencesControls';
 import { updatePreferences, usePreferences } from '@/features/preferences/state/preferences-store';
 
-export function AccountScreen({teacherEnabled=false,teacherAdminEnabled=false,coursesEnabled=false,courseAdminEnabled=false,discoveryEnabled=false}: {teacherEnabled?:boolean;teacherAdminEnabled?:boolean;coursesEnabled?:boolean;courseAdminEnabled?:boolean;discoveryEnabled?:boolean}) {
+export function AccountScreen({teacherEnabled=false,teacherAdminEnabled=false,coursesEnabled=false,courseAdminEnabled=false,discoveryEnabled=false,initialTeacherView='dashboard'}: {initialTeacherView?:TeacherView;teacherEnabled?:boolean;teacherAdminEnabled?:boolean;coursesEnabled?:boolean;courseAdminEnabled?:boolean;discoveryEnabled?:boolean}) {
   const router=useRouter();
   const {t,locale}=usePreferences();
   const [account,setAccount]=useState<Account|null>(null),[profile,setProfile]=useState<Profile|null>(null);
@@ -54,8 +56,8 @@ export function AccountScreen({teacherEnabled=false,teacherAdminEnabled=false,co
       timeZone:String(data.get('timeZone')),theme:String(data.get('theme')) as Profile['theme'],version:profile.version};
     void run(async()=>{const saved=await auth.updateProfile(next);setProfile(saved);updatePreferences({locale:saved.locale,theme:saved.theme});setMessage(t.saved);});
   }
-  // Keep the existing teacher/admin entry points; the student workspace is only for student-only accounts.
-  if(account?.roles.includes('STUDENT')&&!account.roles.includes('TEACHER')&&!account.roles.includes('ADMIN')){
+  // Reuse real identity forms in both workspaces; admin entry points stay separate.
+  if(account&&!account.roles.includes('ADMIN')&&(account.roles.includes('TEACHER')||account.roles.includes('STUDENT'))){
     const profileForm=profile?<form key={profile.version} onSubmit={save}><fieldset disabled={busy}>
       <label className="student-field">{t.name}<input name="displayName" defaultValue={profile.displayName} required maxLength={120}/></label>
       <label className="student-field">{t.timeZone}<input name="timeZone" defaultValue={profile.timeZone} maxLength={64} required dir="ltr"/></label>
@@ -68,6 +70,7 @@ export function AccountScreen({teacherEnabled=false,teacherAdminEnabled=false,co
       <label className="student-field">{t.theme}<select name="theme" defaultValue={profile.theme}><option value="SYSTEM">{t.system}</option><option value="LIGHT">{t.light}</option><option value="DARK">{t.dark}</option></select></label>
       <button className="student-btn" type="submit">{busy?t.busy:t.save}</button></fieldset></form>:<p>{t.unavailable}</p>;
     const securityForm=<div className="student-stack"><StudentCard><details><summary>{t.changePassword}</summary><form className="auth-form" onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);const next=String(data.get('newPassword')??'');if(next!==String(data.get('confirm')??'')){setError(t.mismatch);return;}void run(async()=>{await auth.changePassword(String(data.get('current')??''),next);router.replace('/sign-in');});}}><fieldset disabled={busy}><PasswordField name="current" label={t.currentPassword} t={t}/><PasswordField name="newPassword" label={t.newPassword} newPassword t={t}/><PasswordField name="confirm" label={t.confirm} newPassword t={t}/><button className="student-btn" type="submit">{t.changePassword}</button></fieldset></form></details></StudentCard><StudentCard><h3>{t.sessions}</h3>{sessions===null?<p>{t.unavailable}</p>:sessions.length===0?<p>{t.noSessions}</p>:<ul className="session-list">{sessions.map(s=><li key={s.id}><div><strong>{s.deviceLabel||t.session}</strong>{s.currentSession&&<span className="current">{t.current}</span>}<small>{new Date(s.createdAt).toLocaleString(locale)}</small></div><button className="text-button" disabled={busy} onClick={()=>void run(async()=>{await auth.revoke(s.id);if(s.currentSession){router.replace('/sign-in');return;}setSessions((await auth.sessions()).items);setMessage(t.signedOut);})}>{t.revoke}</button></li>)}</ul>}</StudentCard><StudentCard><Link href="/privacy-policy">Privacy and recording</Link></StudentCard><StudentCard><button type="button" className="student-btn outline" disabled={busy} onClick={()=>void run(async()=>{await auth.logout();router.replace('/sign-in');})}>{t.signOut}</button></StudentCard></div>;
+    if(account.roles.includes('TEACHER'))return <TeacherAccountWorkspace key={initialTeacherView} initialView={initialTeacherView} name={account.displayName} timeZone={profile?.timeZone??account.timeZone} coursesEnabled={coursesEnabled} profile={profileForm} preferences={preferencesForm} security={securityForm} teacherEntry={teacherEnabled?<StudentCard className="student-spaced"><h3>{teacherCopy[locale].title}</h3><Link href="/account/teacher-application">{teacherCopy[locale].continue}</Link></StudentCard>:null} busy={busy} error={error} message={message} onSignOut={()=>void run(async()=>{await auth.logout();router.replace('/sign-in');})}/>;
     return <StudentAccountWorkspace name={account.displayName} timeZone={profile?.timeZone??account.timeZone} discoveryEnabled={discoveryEnabled} profile={profileForm} preferences={preferencesForm} security={securityForm} teacherEntry={teacherEnabled?<StudentCard className="student-spaced"><h3>{teacherCopy[locale].title}</h3><p>{teacherCopy[locale].subtitle}</p><Link className="student-btn outline" href="/account/teacher-application">{teacherCopy[locale].continue}</Link></StudentCard>:null} busy={busy} error={error} message={message} onSignOut={()=>void run(async()=>{await auth.logout();router.replace('/sign-in');})}/>;
   }
   return <main className="account-shell">
