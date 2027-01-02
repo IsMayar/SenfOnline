@@ -1,0 +1,37 @@
+name: Public design visual capture
+on:
+  pull_request:
+    paths:
+      - 'apps/web/**'
+      - 'scripts/capture-public-design.mjs'
+      - '.github/workflows/public-design-visual.yml'
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start development preview
+        run: |
+          pnpm --filter @senfonline/web dev --hostname 127.0.0.1 > /tmp/senf-web.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3000/about-us > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/senf-web.log
+          exit 1
+      - name: Capture reference viewports
+        run: node scripts/capture-public-design.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-design-screenshots
+          path: public-design-screenshots/
+          retention-days: 14
