@@ -11,7 +11,7 @@ const origin=process.env.SENF_VISUAL_ORIGIN||'http://127.0.0.1:3000';
 const chrome=process.env.CHROME_PATH||'google-chrome';
 const output=process.env.SENF_VISUAL_OUTPUT||'public-design-screenshots';
 const profile=await mkdtemp(join(tmpdir(),'senf-chrome-'));
-const browser=spawn(chrome,['--headless','--disable-gpu','--no-sandbox','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+const browser=spawn(chrome,['--headless','--disable-gpu','--hide-scrollbars','--no-sandbox','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let ws;
 let spawnError;

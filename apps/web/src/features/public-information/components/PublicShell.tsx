@@ -52,7 +52,7 @@ export function PublicShell({children}:{children:ReactNode}) {
       <label>{t.theme}<select value={theme} onChange={e=>updatePreferences({theme:e.target.value as Theme})}><option value="SYSTEM">{t.system}</option><option value="LIGHT">{t.light}</option><option value="DARK">{t.dark}</option></select></label></div>
     </details>
     <Link className="pub-sign-in" href="/sign-in">Sign in</Link><Link className="pub-button pub-get-started" href="/sign-up">Get started</Link>
-    <details className="pub-mobile-menu"><summary aria-label="Open navigation"><span aria-hidden="true">☰</span></summary><nav className="pub-menu" aria-label="Mobile navigation"><Links items={nav}/><Link href="/sign-in">Sign in</Link><Link href="/sign-up">Get started</Link></nav></details>
+    <details className="pub-mobile-menu"><summary aria-label="Open navigation"><span className="pub-hamburger" aria-hidden="true"/></summary><nav className="pub-menu" aria-label="Mobile navigation"><Links items={nav}/><Link href="/sign-in">Sign in</Link><Link href="/sign-up">Get started</Link></nav></details>
    </div>
   </div></header>
   <main className="pub-main">{children}</main><PublicFooter/>

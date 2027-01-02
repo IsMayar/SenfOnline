@@ -12,7 +12,7 @@ const states={
 export function StatusScreen({kind,retry}:{kind:Kind;retry?:()=>void}) {
  const [title,description,primary,secondary,href]=states[kind];
  return <section className={'pub-container pub-status pub-status-'+kind}>
-  {kind==='not-found'?<div className="pub-status-number" aria-hidden="true">404</div>:<span className="pub-status-icon" aria-hidden="true">{kind==='success'?'✓':kind==='maintenance'?'◷':'!'}</span>}
+  {kind==='not-found'?<div className="pub-status-number" aria-hidden="true">404</div>:<span className="pub-status-icon" aria-hidden="true">{kind==='success'?<span className="pub-status-check"/>:kind==='maintenance'?<span className="pub-status-clock"/>:'!'}</span>}
   <h1>{title}</h1><p>{description}</p>
   <div className="pub-status-actions">
    {kind==='error'||kind==='maintenance'?<button className="pub-button" onClick={retry??(()=>window.location.reload())}>{primary}</button>:<Link className="pub-button" href="/">{primary}</Link>}
