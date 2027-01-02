@@ -30,4 +30,4 @@ export function AdminShell({view,preview=false,children,coursesEnabled=true,onSi
  </div>;
 }
 export function AdminHeading({title,subtitle,back,action}:{title:string;subtitle?:string;back?:ReactNode;action?:ReactNode}){return <header className="student-heading admin-heading">{back&&<div className="student-back">{back}</div>}<div><div><h1>{title}</h1>{subtitle&&<p>{subtitle}</p>}</div>{action}</div></header>;}
-export function AdminAuthFrame({children}:{children:ReactNode}){return <div className="admin-auth"><BrandLogo/><main className="admin-auth-card">{children}</main><footer>Restricted administrative access</footer></div>;}
+export function AdminAuthFrame({children}:{children:ReactNode}){usePreferences();return <div className="admin-auth"><BrandLogo/><main className="admin-auth-card">{children}</main><footer>Restricted administrative access</footer></div>;}
