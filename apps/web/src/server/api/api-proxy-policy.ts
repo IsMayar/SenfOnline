@@ -1,3 +1,4 @@
+import { discoveryQuery } from '@senfonline/api-client';
 // Only these browser-safe identity and private teacher endpoints can be forwarded.
 // Never proxy native credentials, arbitrary URLs or unrelated admin/guardian workflows.
 const endpoints: Record<string, readonly string[]> = {
@@ -36,7 +37,10 @@ const courseMutation=new RegExp('^'+coursesPath+'/'+uuid+'/(submit|discard)$');
 const courseAdminDetail=new RegExp('^'+courseAdminPath+'/'+uuid+'$');
 const courseAdminDecision=new RegExp('^'+courseAdminPath+'/'+uuid+'/decision$');
 const catalogSubjects=new RegExp('^'+catalogPath+'/[a-z0-9]+(-[a-z0-9]+)*/subjects$');
-export function allowedPath(path: string, method: string, teacherEnabled = false, adminEnabled = false, coursesEnabled = false): boolean {
+const discoveryPath='auth/web/me/discovery/';
+const discoveryDetail=new RegExp('^'+discoveryPath+'(courses|teachers)/'+uuid+'$');
+export function allowedPath(path: string, method: string, teacherEnabled = false, adminEnabled = false, coursesEnabled = false, discoveryEnabled = false): boolean {
+  if(discoveryEnabled&&method==='GET'&&(path===discoveryPath+'courses'||path===discoveryPath+'teachers'||discoveryDetail.test(path)||path===catalogPath||catalogSubjects.test(path)))return true;
   if (teacherEnabled && coursesEnabled) {
     if (method==='GET' && (path===coursesPath||courseDetail.test(path)||path===catalogPath||catalogSubjects.test(path))) return true;
     if (method==='POST' && (path===coursesPath||courseMutation.test(path))) return true;
@@ -79,6 +83,11 @@ export function bodyLimit(path: string, method: string): number {
 
 // Only named pagination/filter parameters are forwarded, canonicalized and bounded.
 export function validatedProxyQuery(path: string, method: string, params: URLSearchParams): string | null {
+  if(path===discoveryPath+'courses'||path===discoveryPath+'teachers'||discoveryDetail.test(path)){
+    if(method!=='GET')return null;
+    return discoveryQuery(discoveryDetail.test(path)?'detail':path===discoveryPath+'courses'?'courses':'teachers',params);
+  }
+  if(path.startsWith(discoveryPath))return null;
   const isCatalog=path===catalogPath||catalogSubjects.test(path);
   const isOwnerQueue=path===coursesPath;
   const isReviewQueue=path===queuePath||path===courseAdminPath;

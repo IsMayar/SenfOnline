@@ -2,7 +2,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { teacherCopy, teacherAdminCopy, courseCopy } from '@senfonline/i18n';
+import { teacherCopy, teacherAdminCopy, courseCopy, discoveryCopy } from '@senfonline/i18n';
 import { auth, WebApiError, type Account, type Profile, type Session } from '@/lib/api/web-api-client';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { errorMessage } from '@/lib/api/api-error-message';
@@ -10,7 +10,7 @@ import { PasswordField } from '@/features/auth/components/PasswordField';
 import { PreferencesControls } from '@/features/preferences/components/PreferencesControls';
 import { updatePreferences, usePreferences } from '@/features/preferences/state/preferences-store';
 
-export function AccountScreen({teacherEnabled=false,teacherAdminEnabled=false,coursesEnabled=false,courseAdminEnabled=false}: {teacherEnabled?:boolean;teacherAdminEnabled?:boolean;coursesEnabled?:boolean;courseAdminEnabled?:boolean}) {
+export function AccountScreen({teacherEnabled=false,teacherAdminEnabled=false,coursesEnabled=false,courseAdminEnabled=false,discoveryEnabled=false}: {teacherEnabled?:boolean;teacherAdminEnabled?:boolean;coursesEnabled?:boolean;courseAdminEnabled?:boolean;discoveryEnabled?:boolean}) {
   const router=useRouter();
   const {t,locale}=usePreferences();
   const [account,setAccount]=useState<Account|null>(null),[profile,setProfile]=useState<Profile|null>(null);
@@ -62,6 +62,7 @@ export function AccountScreen({teacherEnabled=false,teacherAdminEnabled=false,co
       {teacherAdminEnabled&&account.roles.includes('ADMIN')&&<section className="panel teacher-account-entry"><h2>{teacherAdminCopy[locale].title}</h2><Link className="primary" href="/admin/teacher-applications">{teacherAdminCopy[locale].queue}</Link></section>}
       {coursesEnabled&&account.roles.includes('TEACHER')&&<section className="panel teacher-account-entry"><div><h2>{courseCopy[locale].title}</h2><p>{courseCopy[locale].subtitle}</p></div><Link className="primary" href="/account/courses">{courseCopy[locale].list}</Link></section>}
       {courseAdminEnabled&&account.roles.includes('ADMIN')&&<section className="panel teacher-account-entry"><div><h2>{courseCopy[locale].adminTitle}</h2><p>{courseCopy[locale].adminSubtitle}</p></div><Link className="primary" href="/admin/courses">{courseCopy[locale].review}</Link></section>}
+      {discoveryEnabled&&<section className="panel teacher-account-entry"><div><h2>{discoveryCopy[locale].courses}</h2><p>{discoveryCopy[locale].courseIntro}</p></div><div className="discovery-actions"><Link className="primary" href="/explore-courses">{discoveryCopy[locale].courses}</Link><Link className="secondary" href="/find-teachers">{discoveryCopy[locale].teachers}</Link></div></section>}
       <div className="account-grid">
         <section className="panel"><h2>{t.profile}</h2>
           {profile?<form className="auth-form" key={profile.version} onSubmit={save}><fieldset disabled={busy}>

@@ -11,3 +11,4 @@ export { courseStatuses, courseDecisionReasons, type CourseStatus, type CourseRe
 export { toCourseFields, parseCourseDraft, isCourseEditable, isCourseComplete, type CourseFields } from './course/course-form.ts';
 export type { DiscoveryFilter, TeacherDiscoveryFilter, DiscoveryPage, DiscoveryCourseCard, DiscoveryCourseDetail,
   DiscoveryTeacherCard, DiscoveryTeacherDetail } from './discovery/types.ts';
+export { discoveryQuery,isDiscoveryId,type DiscoveryQueryKind } from './discovery/query.ts';
