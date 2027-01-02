@@ -1,0 +1,85 @@
+/* Approved teacher reference workspace. Shared sizing and accessible controls with student shell. */
+.teacher-dash{--student-bg:#f8fafc;--student-soft:#f0fdfa;--student-hero:#f0fdfa;--student-line:#dce5ec}
+:root[data-theme=dark] .teacher-dash{--student-bg:#102539;--student-soft:#173c42;--student-hero:#102e35;--student-line:#365169}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .teacher-dash{--student-bg:#102539;--student-soft:#173c42;--student-hero:#102e35;--student-line:#365169}}
+.teacher-dash .teacher-portrait{width:calc(40 * var(--u));height:calc(40 * var(--u));object-fit:cover;border-radius:calc(9 * var(--u));flex:none}
+.teacher-dash .student-top .teacher-portrait{border-radius:50%}
+.teacher-dash .student-next .teacher-portrait{width:calc(126 * var(--u));height:calc(126 * var(--u))}
+.teacher-dash .student-next{height:calc(165 * var(--u))}
+.teacher-dash .student-card h2{margin:calc(12 * var(--u)) 0 calc(6 * var(--u))}
+.teacher-dash .student-card h2:first-child{margin-top:0}
+.teacher-dashboard-grid{display:grid;grid-template-columns:minmax(0, 700fr) minmax(0, 410fr);gap:calc(24 * var(--u));align-items:start}
+.teacher-dash .teacher-quick .student-stack{margin-top:calc(12 * var(--u))}
+.teacher-dash .teacher-quick .student-stack a:last-child{display:none}
+.teacher-analytics-link{text-align:end;margin-top:calc(-14 * var(--u));margin-bottom:calc(14 * var(--u));font-size:calc(12 * var(--u))}
+.teacher-course-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(20 * var(--u))}
+.teacher-course-body{padding:calc(12 * var(--u)) calc(15 * var(--u));min-height:calc(137 * var(--u))}
+.teacher-course-body h3{font-size:calc(18 * var(--u))}
+.teacher-course-body p{font-size:calc(13 * var(--u))}
+.teacher-course-body>div{display:flex;justify-content:space-between;align-items:center;margin-top:calc(10 * var(--u));font-size:calc(12 * var(--u))}
+.teacher-spacer{height:calc(12 * var(--u))}
+.teacher-step-grid{display:grid;grid-template-columns:minmax(0,700fr) minmax(0,400fr);gap:calc(24 * var(--u));align-items:start}
+.teacher-step-grid .student-field{margin:calc(13 * var(--u)) 0 calc(20 * var(--u))}
+.teacher-form-width{max-width:calc(730 * var(--u))}
+.teacher-form-preview{margin-top:calc(48 * var(--u));min-height:calc(192 * var(--u))}
+.teacher-form-preview strong{display:block;margin:calc(12 * var(--u)) 0}
+.teacher-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(5 * var(--u));margin-bottom:calc(24 * var(--u))}
+.teacher-steps a{border-top:calc(4 * var(--u)) solid var(--student-line);padding-top:calc(8 * var(--u));font-size:calc(11 * var(--u))!important;color:var(--muted)}
+.teacher-steps a.done{border-color:var(--teal);color:var(--teal)}
+.teacher-dash-actions{display:flex;gap:calc(13 * var(--u));margin:calc(20 * var(--u)) 0 0;flex-wrap:wrap}
+.teacher-dash-actions .student-btn{min-width:calc(150 * var(--u))}
+.teacher-notice{display:flex;align-items:flex-start;gap:calc(12 * var(--u));background:var(--student-soft);padding:calc(15 * var(--u));border-radius:calc(9 * var(--u));color:var(--teal);margin:calc(12 * var(--u)) 0}
+.teacher-notice p{color:var(--muted);margin:calc(4 * var(--u)) 0 0;font-size:calc(13 * var(--u))}
+.teacher-notice.warn{background:var(--student-warn);color:var(--student-warn-text)}
+.teacher-notice.warn p{color:var(--student-warn-text)}
+.teacher-row{display:flex;gap:calc(15 * var(--u));justify-content:space-between;align-items:flex-end;min-height:calc(108 * var(--u))}
+.teacher-row-leading{display:flex;gap:calc(13 * var(--u));align-items:flex-start}
+.teacher-row-leading>svg{color:var(--teal);margin-top:calc(3 * var(--u))}
+.teacher-row-leading h3{font-size:calc(15 * var(--u))}.teacher-row-leading p{font-size:calc(12 * var(--u));margin:calc(6 * var(--u)) 0 calc(12 * var(--u))}
+.teacher-row-action{flex:none;font-size:calc(12 * var(--u));text-align:end}
+.teacher-tall{min-height:calc(190 * var(--u))}
+.teacher-day{display:flex;align-items:center;justify-content:space-between;padding:calc(10 * var(--u)) calc(15 * var(--u));min-height:calc(65 * var(--u))}
+.teacher-day h3{font-size:calc(13 * var(--u))}.teacher-day p{font-size:calc(12 * var(--u));margin:0}
+.teacher-filter{max-width:calc(420 * var(--u))}
+.teacher-replay>div{height:calc(225 * var(--u));background:#e3f2ec;color:#102a43;position:relative;border-radius:calc(9 * var(--u));padding:calc(15 * var(--u))}
+.teacher-replay h2{font-size:calc(26 * var(--u))}.teacher-replay h3{font-size:calc(22 * var(--u));color:#0f766e;margin:calc(9 * var(--u)) 0 0}.teacher-replay p{color:#102a43;font-size:calc(18 * var(--u))}
+.teacher-dash .teacher-replay .teacher-portrait{position:absolute;inset-inline-end:calc(10 * var(--u));bottom:calc(12 * var(--u));width:calc(102 * var(--u));height:calc(102 * var(--u))}
+.teacher-replay>small{display:flex;align-items:center;gap:calc(7 * var(--u));margin:calc(12 * var(--u)) 0 calc(24 * var(--u))}
+.teacher-money-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(14 * var(--u));margin-bottom:calc(16 * var(--u))}
+.teacher-money{font-size:calc(34 * var(--u))!important}
+.teacher-chart{height:calc(195 * var(--u))}
+.teacher-chart>div{display:grid;grid-template-columns:repeat(4,1fr);height:calc(145 * var(--u));gap:calc(20 * var(--u));padding:calc(10 * var(--u))}
+.teacher-chart>div>div{height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:calc(5 * var(--u))}
+.teacher-chart span{display:block;width:calc(76 * var(--u));max-width:85%;background:var(--teal);border-radius:calc(3 * var(--u))}
+.teacher-menu{max-width:calc(560 * var(--u))}
+.teacher-dash .student-btn:disabled{background:var(--student-line);color:var(--muted);border-color:var(--student-line);cursor:not-allowed;width:100%}
+.teacher-dash .student-photo-row .teacher-portrait{width:calc(58 * var(--u));height:calc(58 * var(--u))}
+.teacher-dash .student-form-width,.teacher-dash .teacher-form-width{max-width:calc(730 * var(--u))}
+.teacher-dash .course-workspace{max-width:none;padding:0}
+.teacher-dash .course-detail-grid{max-width:none}
+@media(max-width:800px){
+ .teacher-dash .teacher-create,.teacher-dash .teacher-overview,.teacher-form-preview,.teacher-analytics-link,.teacher-earnings-chart{display:none!important}
+ .teacher-dash .student-main{padding:calc(24 * var(--u)) calc(20 * var(--u)) calc(32 * var(--u))}
+ .teacher-dash .student-next .teacher-portrait{display:none}
+ .teacher-dashboard-grid,.teacher-step-grid,.teacher-course-grid,.teacher-money-stats{grid-template-columns:1fr;gap:calc(15 * var(--u))}
+ .teacher-dash .teacher-quick .student-stack a:last-child{display:inline-flex}
+ .teacher-dash .student-next{height:auto;min-height:calc(158 * var(--u))}
+ .teacher-dash-actions{flex-direction:column;gap:calc(10 * var(--u))}
+ .teacher-dash-actions>*{width:100%}
+ .teacher-dash .student-top .teacher-portrait{width:calc(37 * var(--u));height:calc(37 * var(--u))}
+ .teacher-dash .student-card.teacher-row{min-height:calc(111 * var(--u))}
+ .teacher-dash .teacher-course-grid .student-class{min-height:0}
+ .teacher-course-body{min-height:calc(115 * var(--u))}
+ .teacher-dash .teacher-replay>div{height:calc(156 * var(--u))}
+ .teacher-dash .teacher-replay .teacher-portrait{width:calc(56 * var(--u));height:calc(56 * var(--u))}
+ .teacher-replay h2{font-size:calc(20 * var(--u))}.teacher-replay h3{font-size:calc(17 * var(--u))}.teacher-replay p{font-size:calc(14 * var(--u))}
+ .teacher-chart>div{gap:calc(9 * var(--u))}
+ .teacher-chart span{max-width:90%}
+ .teacher-dash .teacher-form-width>.student-btn{width:100%}
+ .teacher-dash .teacher-money-stats .student-stat{height:calc(86 * var(--u))}
+}
+.teacher-dash .course-workspace .panel{background:var(--student-card);border-color:var(--student-line);border-radius:calc(12 * var(--u))}
+.teacher-dash .course-workspace .course-toolbar{margin:calc(16 * var(--u)) 0}
+.teacher-dash .course-workspace .field{font-size:calc(12 * var(--u))}
+.teacher-dash .course-workspace .field input,.teacher-dash .course-workspace .field select,.teacher-dash .course-workspace .field textarea{font-size:calc(13 * var(--u));background:var(--student-card);border-color:var(--student-line)}
+.teacher-dash .course-workspace .course-card h2{font-size:calc(18 * var(--u))}

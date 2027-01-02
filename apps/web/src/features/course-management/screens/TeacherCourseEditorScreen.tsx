@@ -32,7 +32,7 @@ export function TeacherCourseEditorScreen({id}:{id?:string}){
     if(!course){resource.replace(saved);router.replace('/account/courses/'+saved.id);return;}
     resource.replace(saved);setMessage('saved');
   });}
-  return <CourseWorkspace title={id?c.details:c.create}>
+  return <CourseWorkspace view={id?'course-detail':'course-setup'} title={id?c.details:c.create}>
     {resource.loading&&<p className="panel" role="status">{t.checking}</p>}
     {resource.error!==undefined&&<p className="error" role="alert">{courseError(resource.error,c,t)}</p>}
     {error!==undefined&&<p className="error" role="alert">{courseError(error,c,t)}</p>}
