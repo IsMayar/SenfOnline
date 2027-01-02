@@ -1,6 +1,6 @@
 'use client';
 import { useCallback,useState } from 'react';
-import Link from 'next/link';
+import { AdminRecordTable } from '@/features/admin-workspace/components/AdminRecordTable';
 import type { CourseReviewStatus } from '@senfonline/api-client';
 import { courseCopy } from '@senfonline/i18n';
 import { usePreferences } from '@/features/preferences/state/preferences-store';
@@ -25,10 +25,7 @@ export function AdminCourseQueueScreen(){
       {resource.loading&&<p role="status">{t.checking}</p>}
       {resource.error!==undefined&&<p className="error" role="alert">{courseError(resource.error,c,t)}</p>}
       {resource.data&&<>
-        {resource.data.items.length===0?<p>{c.empty}</p>:<ul className="admin-review-list course-review-list">{resource.data.items.map(course=><li key={course.id}>
-          <div><strong dir="auto">{course.title}</strong><small>{c.submittedAt}: {new Date(course.submittedAt).toLocaleString(locale)}</small><CourseBadge status={course.status} c={c}/></div>
-          <Link className="secondary" href={'/admin/courses/'+course.id}>{c.review}</Link>
-        </li>)}</ul>}
+        {resource.data.items.length===0?<p>{c.empty}</p>:<AdminRecordTable headers={[c.title,c.submittedAt,c.status]} action={c.review} rows={resource.data.items.map(course=>({id:course.id,title:course.title,metadata:[new Date(course.submittedAt).toLocaleString(locale)],status:<CourseBadge status={course.status} c={c}/>,href:'/admin/courses/'+course.id}))}/>}
         <CoursePagination offset={offset} nextOffset={resource.data.nextOffset} onChange={setOffset}/>
       </>}
     </section>
