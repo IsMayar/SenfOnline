@@ -29,6 +29,7 @@ SenfOnline/
 │   │   │   │   ├── preferences/
 │   │   │   │   ├── teacher-onboarding/
 │   │   │   │   ├── teacher-administration/
+│   │   │   │   ├── discovery/
 │   │   │   │   └── course-management/
 │   │   │   │       ├── api/
 │   │   │   │       ├── components/
