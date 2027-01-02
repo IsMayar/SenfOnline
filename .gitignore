@@ -18,3 +18,5 @@ target/
 .vscode/
 next-env.d.ts
 expo-env.d.ts
+
+/public-design-screenshots/

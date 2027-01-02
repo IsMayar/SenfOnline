@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { teacherCopy,discoveryCopy } from '@senfonline/i18n';
+import { PublicFooter } from '@/features/public-information/components/PublicShell';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { PreferencesControls } from '@/features/preferences/components/PreferencesControls';
 import { usePreferences } from '@/features/preferences/state/preferences-store';
@@ -13,5 +14,6 @@ export default function HomeScreen({teacherEnabled=false,discoveryEnabled=false}
       <div className="landing-actions"><Link className="primary" href="/sign-up">{t.create}</Link><Link className="secondary" href="/account">{t.account}</Link>{teacherEnabled&&<Link className="secondary" href="/become-a-teacher">{teacherCopy[locale].become}</Link>}</div>
       <p className="staging-note">{t.stage}</p>
     </section>
+    <div className="pub-shell pub-footer-only" lang="en" dir="ltr"><PublicFooter/></div>
   </main>;
 }
